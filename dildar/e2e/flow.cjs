@@ -139,11 +139,13 @@ async function signIn(p, username) {
     await B.getByText('ناردنی هەدیە 🎁', { exact: true }).click({ timeout: T });
     await A.getByText('هەدیەیەکت هەیە! 🎁').first().waitFor({ timeout: T });
     log('A sees the gift button');
+    await A.waitForTimeout(1500);
     await shot(A, '10-gift-button');
     await A.getByText('هەدیەیەکت هەیە! 🎁').first().click();
-    await A.getByText('بکەرەوە', { exact: false }).first().click({ timeout: T });
+    await A.getByText('ئێستا بیکەرەوە', { exact: true }).click({ timeout: T });
     await A.getByText('ڕۆژی لەدایکبوونت پیرۆز بێت جانەکەم ❤️').waitFor({ timeout: T });
     log('A opened the gift and read the letter');
+    await A.waitForTimeout(2500);
     await shot(A, '11-gift-open');
   } catch (e) {
     log('FAILED:', e.message.split('\n')[0]);

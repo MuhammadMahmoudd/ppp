@@ -4,7 +4,7 @@
 //   npm run test:server
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -48,7 +48,9 @@ before(async () => {
     unsafeTriggerHandlers: true,
   });
   db = await mf.getD1Database('DB');
-  for (const s of statements(readFileSync(join(root, 'migrations', '0001_init.sql'), 'utf8'))) await db.prepare(s).run();
+  for (const f of readdirSync(join(root, 'migrations')).filter((f) => f.endsWith('.sql')).sort()) {
+    for (const st of statements(readFileSync(join(root, 'migrations', f), 'utf8'))) await db.prepare(st).run();
+  }
 });
 
 after(async () => {
@@ -224,6 +226,9 @@ test('decks secret until shared; level 4 hidden while spicy off; games', async (
   assert.equal((await sel(U.bahar.token, 'cards')).length, 0);
   assert.equal(errCode(await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'strip' }] })), 'not_allowed');
   await rpc(U.bahar.token, 'set_spicy', { enabled: true });
+  // new game types from migration 0002 are accepted, unknown ones are not
+  assert.equal((await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'tictactoe' }] })).status, 200);
+  assert.equal(errCode(await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'poker' }] })), 'invalid');
   const g = (await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'truth_dare' }], returning: true })).data[0];
   assert.equal((await rpc(U.bahar.token, 'game_apply', { p_id: g.id, p_expected_version: 0, p_state_ciphertext: 'ct', p_state_nonce: 'n', p_status: 'active' })).data.version, 1);
   assert.equal(errCode(await rpc(U.ari.token, 'game_apply', { p_id: g.id, p_expected_version: 0, p_state_ciphertext: 'x', p_state_nonce: 'n' })), 'version_conflict');

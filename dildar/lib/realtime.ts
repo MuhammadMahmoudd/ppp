@@ -125,6 +125,8 @@ export function disconnectCoupleChannel(): void {
   presenceStore.set({ partnerOnline: false, partnerScreen: null, connected: false });
 }
 
+export const getPresenceScreen = (): string => currentScreen;
+
 export function setPresenceScreen(screen: string): void {
   currentScreen = screen;
   track();

@@ -1,5 +1,5 @@
 /**
- * For snap viewer, vault and spicy screens:
+ * Screenshot reporting. useScreenGuard is for snap viewer, vault and spicy screens:
  *  • blocks screen *recording* (usePreventScreenCapture)
  *  • detects screenshots → logs a screenshot_event, drops a "📸" card in the
  *    chat, and pushes the partner.
@@ -12,9 +12,16 @@ import { useSession } from '@/lib/session';
 import { uuid } from '@/lib/ids';
 import { sealJSON } from '@/lib/crypto';
 import { notifyPartner } from '@/lib/push';
+import { broadcast } from '@/lib/realtime';
 import type { ScreenshotContext } from '@/lib/database.types';
 
+let lastReport = 0;
+
 export async function reportScreenshot(coupleId: string, key: Uint8Array | null, context: ScreenshotContext, targetId?: string) {
+  // one screenshot can reach several listeners (screen guard + app-wide watch): report it once
+  if (Date.now() - lastReport < 3000) return;
+  lastReport = Date.now();
+  broadcast('screenshot', { context }); // instant banner on the partner's phone if they're in the app
   await api.from('screenshot_events').insert({ couple_id: coupleId, context, target_id: targetId ?? null });
   const body = key ? sealJSON({ context }, key) : null;
   await api.from('messages').insert({

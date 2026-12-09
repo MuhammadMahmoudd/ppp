@@ -25,6 +25,7 @@ import { NotConfigured } from '@/features/home/NotConfigured';
 import { TonightGlow } from '@/features/spicy/TonightGlow';
 import { IncomingOverlay } from '@/features/closeness/IncomingOverlay';
 import { GameInviteBanner } from '@/features/games/GameInviteBanner';
+import { ScreenshotWatch } from '@/features/security/ScreenshotWatch';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -82,6 +83,7 @@ function Shell() {
           <IncomingOverlay />
           <TonightGlow />
           <GameInviteBanner />
+          <ScreenshotWatch />
         </>
       )}
     </AppLockGate>

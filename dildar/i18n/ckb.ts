@@ -217,6 +217,9 @@ export const ckb = {
     questionStreak: 'زنجیرەی پرسیار: {n}',
     gameStreak: 'زنجیرەی یاری: {n}',
   },
+  screenshot: {
+    banner: '📸 {name} وێنەی شاشەی گرت',
+  },
   push: {
     discreetTitle: 'دڵدار',
     discreetBody: 'شتێکی نوێ',

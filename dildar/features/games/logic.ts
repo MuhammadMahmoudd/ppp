@@ -8,10 +8,13 @@ import type { GameType, Heat } from '@/lib/database.types';
 import { commit, verifyCommit } from '@/lib/crypto';
 import type { Txt } from '@/features/decks/text';
 import type { DieDef, PoolCard, WyrCard } from '@/features/decks/pools';
+import { moreInitialState, MORE_GAMES, type MoreGame, type MoreState } from './moreLogic';
+
+export * from './moreLogic';
 
 export type Rng = (n: number) => number;
 export type Players = { a: string; b: string };
-export type StateCard = { id: string; text: Txt; heat: Heat };
+export type StateCard = { id: string; text: Txt; heat: Heat; proof?: 'snap' | 'voice' | null; ld?: boolean };
 
 type Common = {
   v: 1;
@@ -24,6 +27,8 @@ type Common = {
 export type TodState = Common & {
   game: 'truth_dare';
   heat: Heat;
+  /** 'ld' = only the long-distance cards */
+  filter?: 'all' | 'ld';
   turn: string;
   current: { kind: 'truth' | 'dare'; card: StateCard } | null;
   used: string[];
@@ -76,12 +81,16 @@ export type KnowMeState = Common & {
   answer: string | null;
 };
 
-export type GameState = TodState | DiceState | WyrState | StripState | RoleplayState | TeaseState | KnowMeState;
+export type GameState = TodState | DiceState | WyrState | StripState | RoleplayState | TeaseState | KnowMeState | MoreState;
 
 export const SPICY_GAMES: GameType[] = ['strip', 'roleplay', 'tease_timer'];
-export const GAME_ORDER: GameType[] = ['truth_dare', 'dice', 'would_you_rather', 'know_me', 'strip', 'roleplay', 'tease_timer'];
+export const GAME_ORDER: GameType[] = [
+  'truth_dare', 'never_have_i', 'who_more', 'would_you_rather', 'two_truths', 'know_me', 'draw_guess',
+  'tictactoe', 'connect4', 'date_night', 'dice', 'strip', 'roleplay', 'tease_timer',
+];
 export const GAME_EMOJI: Record<GameType, string> = {
   truth_dare: '🎭', dice: '🎲', would_you_rather: '🤔', strip: '🃏', roleplay: '🎬', tease_timer: '⏱️', know_me: '💭',
+  never_have_i: '🙈', two_truths: '🕵️', who_more: '👉', tictactoe: '❌', connect4: '🔴', draw_guess: '🎨', date_night: '🌙',
 };
 
 const now = () => new Date().toISOString();
@@ -99,10 +108,11 @@ export function pickFresh<T extends { id: string }>(arr: T[], used: string[], rn
 }
 
 export function initialState(game: GameType, players: Players, starter: string, opts: { heat?: Heat; dice?: DieDef[] } = {}): GameState {
+  if ((MORE_GAMES as GameType[]).includes(game)) return moreInitialState(game as MoreGame, players, starter);
   const base: Common = { v: 1, players, scores: { [players.a]: 0, [players.b]: 0 }, round: 1, updatedAt: now() };
   switch (game) {
     case 'truth_dare':
-      return { ...base, game, heat: opts.heat ?? 1, turn: starter, current: null, used: [] };
+      return { ...base, game, heat: opts.heat ?? 1, filter: 'all', turn: starter, current: null, used: [] };
     case 'dice':
       return { ...base, game, dice: (opts.dice ?? []).slice(0, 4).map((d) => ({ name: d.name, faces: d.faces })), roll: null };
     case 'would_you_rather':
@@ -123,10 +133,26 @@ export function todSetHeat(s: TodState, heat: Heat): TodState {
   return bump(s, { heat });
 }
 
+export function todSetFilter(s: TodState, filter: 'all' | 'ld'): TodState {
+  return bump(s, { filter });
+}
+
+const stateCard = (c: PoolCard): StateCard => ({ id: c.id, text: c.text, heat: c.heat, proof: c.proof ?? null, ld: c.category === 'ld' });
+
 export function todDraw(s: TodState, kind: 'truth' | 'dare', pool: PoolCard[], rng: Rng): TodState {
   const card = pickFresh(pool, s.used, rng);
   if (!card) return s;
-  return bump(s, { current: { kind, card: { id: card.id, text: card.text, heat: card.heat } }, used: [...s.used.slice(-200), card.id] });
+  return bump(s, { current: { kind, card: stateCard(card) }, used: [...s.used.slice(-200), card.id] });
+}
+
+/** "Surprise me": random truth or dare from every level the couple has unlocked. */
+export function todSurprise(s: TodState, truths: PoolCard[], dares: PoolCard[], rng: Rng): TodState {
+  const kinds: ('truth' | 'dare')[] = [];
+  if (truths.length) kinds.push('truth');
+  if (dares.length) kinds.push('dare');
+  if (!kinds.length) return s;
+  const kind = kinds[rng(kinds.length)];
+  return todDraw(s, kind, kind === 'truth' ? truths : dares, rng);
 }
 
 /** done = the turn player completed it (+1); skip = no point. Turn passes. */

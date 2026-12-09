@@ -211,6 +211,9 @@ export const en: Strings = {
     questionStreak: 'Question streak: {n}',
     gameStreak: 'Game streak: {n}',
   },
+  screenshot: {
+    banner: '📸 {name} took a screenshot',
+  },
   push: {
     discreetTitle: 'Dildar',
     discreetBody: 'Something new',

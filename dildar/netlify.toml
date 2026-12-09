@@ -8,3 +8,9 @@
   NODE_VERSION = "22"
   EXPO_NO_TELEMETRY = "1"
   CI = "1"
+
+# Netlify only: send every page to the app (Cloudflare handles this itself)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

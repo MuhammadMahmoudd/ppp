@@ -1,0 +1,10 @@
+# Netlify hosts the website only. The API lives on your Cloudflare Worker:
+# set EXPO_PUBLIC_API_URL in Netlify (Site settings > Environment variables).
+[build]
+  command = "npx expo export --platform web --output-dir dist"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  EXPO_NO_TELEMETRY = "1"
+  CI = "1"

@@ -79,7 +79,8 @@
     "dev:api": "wrangler dev",
     "db:migrate": "wrangler d1 migrations apply dildar --remote",
     "deploy": "npm run build:web && wrangler deploy",
-    "test:e2e": "node e2e/run.mjs"
+    "test:e2e": "node e2e/run.mjs",
+    "deploy:api": "wrangler deploy -c wrangler.api.jsonc"
   },
   "private": true,
   "jest": {

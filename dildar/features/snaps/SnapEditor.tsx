@@ -21,7 +21,11 @@ import { fmt, num, useStrings } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
 import { uuid } from '@/lib/ids';
 import { FilterLayer, Strokes, TextBubble, textPosition } from './OverlayView';
-import { FILTERS, PALETTE, TIMERS, type SnapOverlay, type SnapTimer, type Stroke, type TextItem } from './overlay';
+import { useSession } from '@/lib/session';
+import { readFileBytes } from '@/lib/media';
+import { saveBytesToDevice } from '@/lib/saveFile';
+import { addVaultFile } from '@/features/vault/actions';
+import { FILTERS, PALETTE, TIMERS, encodeOverlay, mimeFor, type SnapOverlay, type SnapTimer, type Stroke, type TextItem } from './overlay';
 import type { Capture, SnapOptions } from './sendSnap';
 
 type Tool = 'none' | 'draw' | 'text';
@@ -61,7 +65,9 @@ export function SnapEditor({ capture, partnerName, onDiscard, onSend, title }: P
   const [filterIdx, setFilterIdx] = useState(0);
   const [duration, setDuration] = useState<SnapTimer>(5);
   const [viewOnce, setViewOnce] = useState(true);
-  const [allowSave, setAllowSave] = useState(false);
+  const [allowSave, setAllowSave] = useState(true); // snaps are saveable by default
+  const [savedCopy, setSavedCopy] = useState<'no' | 'saving' | 'yes'>('no');
+  const { couple, sharedKey } = useSession();
   const [spicyBlur, setSpicyBlur] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const filter = FILTERS[filterIdx];
@@ -134,6 +140,35 @@ export function SnapEditor({ capture, partnerName, onDiscard, onSend, title }: P
     onSend({ overlay, duration, viewOnce, allowSave, spicyBlur });
   };
 
+  /** Keeps your own copy (with doodles/text) in the encrypted vault. */
+  const saveCopyToVault = async () => {
+    if (!couple || !sharedKey || savedCopy !== 'no') return;
+    setSavedCopy('saving');
+    try {
+      const { mime, ext } = mimeFor(capture.uri, capture.kind);
+      await addVaultFile({ coupleId: couple.id, key: sharedKey }, capture.uri, capture.kind, {
+        mime, ext, w: capture.width, h: capture.height, from: 'own-snap',
+        overlay: encodeOverlay({ strokes, texts, filter }),
+      }, null);
+      haptic.success();
+      setSavedCopy('yes');
+      flash(s.snaps.copySaved);
+    } catch {
+      haptic.error();
+      setSavedCopy('no');
+    }
+  };
+
+  const saveCopyToDevice = async () => {
+    try {
+      const { mime, ext } = mimeFor(capture.uri, capture.kind);
+      const bytes = await readFileBytes(capture.uri);
+      if (await saveBytesToDevice(bytes, `dildar-${Date.now()}.${ext}`, mime)) haptic.success();
+    } catch {
+      haptic.error();
+    }
+  };
+
   const timerLabel = duration === 0 ? s.snaps.timerLoop : `${num(duration)}s`;
 
   return (
@@ -184,6 +219,8 @@ export function SnapEditor({ capture, partnerName, onDiscard, onSend, title }: P
             <OptionChip icon="timer-outline" label={`${s.snaps.timer} ${timerLabel}`} on onPress={() => setDuration(TIMERS[(TIMERS.indexOf(duration) + 1) % TIMERS.length])} />
             <OptionChip icon={viewOnce ? 'eye-off-outline' : 'repeat'} label={viewOnce ? s.snaps.viewOnce : s.snaps.replayable} on={viewOnce} onPress={() => setViewOnce(!viewOnce)} />
             <OptionChip icon={allowSave ? 'bookmark' : 'bookmark-outline'} label={allowSave ? s.snaps.allowSave : s.snaps.noSave} on={allowSave} onPress={() => setAllowSave(!allowSave)} />
+            <OptionChip icon={savedCopy === 'yes' ? 'checkmark-circle' : 'lock-closed-outline'} label={savedCopy === 'yes' ? s.snaps.copySaved : s.snaps.saveCopyVault} on={savedCopy === 'yes'} onPress={saveCopyToVault} />
+            <OptionChip icon="download-outline" label={s.snaps.saveToDevice} on={false} onPress={saveCopyToDevice} />
             {spicyBlur && <OptionChip icon="flame" label={s.snaps.spicyBlur} on onPress={() => setSpicyBlur(false)} />}
           </ScrollView>
           <Pressy onPress={send} hapticStyle="none" accessibilityLabel={fmt(s.snaps.sendTo, { name: partnerName })}>

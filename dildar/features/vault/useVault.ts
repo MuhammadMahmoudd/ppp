@@ -4,7 +4,7 @@ import { subscribeTable } from '@/lib/realtime';
 import { tryOpenJSON, tryOpenString } from '@/lib/crypto';
 import type { VaultAlbumRow, VaultDeleteRequestRow, VaultItemRow } from '@/lib/database.types';
 
-export type VaultMeta = { mime?: string; ext?: string; w?: number; h?: number; duration?: number; from?: string };
+export type VaultMeta = { mime?: string; ext?: string; w?: number; h?: number; duration?: number; from?: string; overlay?: unknown };
 export type VaultItem = VaultItemRow & { meta: VaultMeta };
 export type VaultAlbum = VaultAlbumRow & { name: string };
 

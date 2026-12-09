@@ -1,5 +1,5 @@
 /** Full view of one vault item, decrypted in memory (temp file for video/voice, wiped on close). */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -18,6 +18,9 @@ import { useSession } from '@/lib/session';
 import { api } from '@/lib/api';
 import { bytesToDataUri, deleteTempFile, downloadAndDecrypt, writeTempFile } from '@/lib/media';
 import { haptic } from '@/lib/haptics';
+import { saveBytesToDevice } from '@/lib/saveFile';
+import { OverlayView } from '@/features/snaps/OverlayView';
+import { decodeOverlay } from '@/features/snaps/overlay';
 import { useScreenGuard } from '@/features/security/useScreenGuard';
 import { fetchVaultItem, useVault, type VaultItem } from './useVault';
 import { cancelDeleteRequest, deleteVaultItem, moveToAlbum } from './actions';
@@ -63,6 +66,8 @@ export function VaultItemViewer({ id }: { id: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'gone'>('loading');
   const [busy, setBusy] = useState(false);
+  const [mediaSize, setMediaSize] = useState({ w: 0, h: 0 });
+  const plain = useRef<Uint8Array | null>(null);
   useScreenGuard('vault', id);
 
   useEffect(() => {
@@ -77,6 +82,7 @@ export function VaultItemViewer({ id }: { id: string }) {
       try {
         const bytes = await downloadAndDecrypt('vault', it.storage_path, it.nonce, sharedKey);
         if (!alive) return;
+        plain.current = bytes;
         if (it.kind === 'image') setSrc(bytesToDataUri(bytes, it.meta.mime ?? 'image/jpeg'));
         else {
           temp = await writeTempFile(bytes, it.meta.ext ?? (it.kind === 'voice' ? 'm4a' : 'mp4'));
@@ -121,6 +127,13 @@ export function VaultItemViewer({ id }: { id: string }) {
       },
     ]);
 
+  const saveToDevice = async () => {
+    if (!plain.current || !item) return;
+    const ext = item.meta.ext ?? (item.kind === 'voice' ? 'm4a' : item.kind === 'video' ? 'mp4' : 'jpg');
+    const ok = await saveBytesToDevice(plain.current, `dildar-${item.id.slice(0, 8)}.${ext}`, item.meta.mime ?? 'application/octet-stream');
+    if (ok) haptic.success();
+  };
+
   const move = () =>
     Alert.alert(s.vault.moveToAlbum, undefined, [
       { text: s.vault.noAlbum, onPress: () => moveToAlbum(id, null).then(() => { haptic.success(); }) },
@@ -132,12 +145,18 @@ export function VaultItemViewer({ id }: { id: string }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.media}>
+      <View style={styles.media} onLayout={(e) => setMediaSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {state === 'loading' && <Skeleton width="100%" height={420} style={{ borderRadius: radius.xl }} />}
         {state === 'error' && <ErrorState />}
         {state === 'gone' && <Txt muted center>{s.vault.deleted}</Txt>}
         {state === 'ready' && src && item?.kind === 'image' && <Image source={{ uri: src }} style={StyleSheet.absoluteFill} contentFit="contain" />}
         {state === 'ready' && src && item?.kind === 'video' && <VideoBody uri={src} />}
+        {/* saved snaps keep their doodles / text / filter */}
+        {state === 'ready' && item && item.kind !== 'voice' && !!item.meta.overlay && mediaSize.w > 0 && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <OverlayView overlay={decodeOverlay(item.meta.overlay)} width={mediaSize.w} height={mediaSize.h} />
+          </View>
+        )}
         {state === 'ready' && src && item?.kind === 'voice' && <VoiceBody uri={src} />}
       </View>
 
@@ -166,6 +185,7 @@ export function VaultItemViewer({ id }: { id: string }) {
             </View>
           )}
           <View style={styles.actions}>
+            <Button small variant="glass" title={s.snaps.saveToDevice} onPress={saveToDevice} icon={<Ionicons name="download-outline" size={16} color={colors.text} />} />
             <Button small variant="glass" title={s.vault.moveToAlbum} onPress={move} icon={<Ionicons name="albums-outline" size={16} color={colors.text} />} />
             <Button
               small

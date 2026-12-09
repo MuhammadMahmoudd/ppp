@@ -65,7 +65,9 @@ export type DeckKind =
 export type DeckRow = { id: uuid; couple_id: uuid; owner_id: uuid; kind: DeckKind; name_ciphertext: string; name_nonce: string; is_shared: boolean; created_at: ts };
 export type Heat = 1 | 2 | 3 | 4;
 export type CardRow = { id: uuid; deck_id: uuid; couple_id: uuid; owner_id: uuid; heat: Heat; category: string; text_ciphertext: string; nonce: string; is_shared: boolean; created_at: ts };
-export type GameType = 'truth_dare' | 'dice' | 'would_you_rather' | 'strip' | 'roleplay' | 'tease_timer' | 'know_me';
+export type GameType =
+  | 'truth_dare' | 'dice' | 'would_you_rather' | 'strip' | 'roleplay' | 'tease_timer' | 'know_me'
+  | 'never_have_i' | 'two_truths' | 'who_more' | 'tictactoe' | 'connect4' | 'draw_guess' | 'date_night';
 export type GameStatus = 'invited' | 'active' | 'finished' | 'cancelled';
 export type GameSessionRow = {
   id: uuid; couple_id: uuid; game_type: GameType; state_ciphertext: string | null; state_nonce: string | null;

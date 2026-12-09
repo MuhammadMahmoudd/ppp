@@ -33,7 +33,8 @@ import { haptic } from '@/lib/haptics';
 import { notifyPartner } from '@/lib/push';
 import type { SnapRow } from '@/lib/database.types';
 import { useScreenGuard } from '@/features/security/useScreenGuard';
-import { decodeMeta, type SnapMeta } from './overlay';
+import { decodeMeta, encodeOverlay, type SnapMeta } from './overlay';
+import { saveBytesToDevice } from '@/lib/saveFile';
 import { OverlayView } from './OverlayView';
 import { nextUnopenedSnap } from './useIncomingSnaps';
 
@@ -188,7 +189,8 @@ export function SnapViewer({ id }: { id: string }) {
     setSaved('saving');
     try {
       const up = await encryptAndUpload('vault', couple.id, bytes.current, sharedKey);
-      const m = sealJSON({ mime: meta?.mime ?? 'image/jpeg', ext: meta?.ext ?? 'jpg', from: 'snap' }, sharedKey);
+      // keep the doodles/text/filter with the saved copy so the vault shows it as it was sent
+      const m = sealJSON({ mime: meta?.mime ?? 'image/jpeg', ext: meta?.ext ?? 'jpg', from: 'snap', w: meta?.w, h: meta?.h, overlay: meta ? encodeOverlay(meta.overlay) : undefined }, sharedKey);
       const { error } = await api.from('vault_items').insert({
         couple_id: couple.id,
         kind: row.media_kind,
@@ -205,6 +207,13 @@ export function SnapViewer({ id }: { id: string }) {
       haptic.error();
       setSaved('no');
     }
+  };
+
+  const saveToDevice = async () => {
+    if (!bytes.current || !row) return;
+    const ext = meta?.ext ?? (row.media_kind === 'video' ? 'mp4' : 'jpg');
+    const ok = await saveBytesToDevice(bytes.current, `dildar-${row.id.slice(0, 8)}.${ext}`, meta?.mime ?? 'image/jpeg');
+    if (ok) haptic.success();
   };
 
   // ── non-ready states ──
@@ -289,22 +298,27 @@ export function SnapViewer({ id }: { id: string }) {
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]} pointerEvents="box-none">
         {!spicy && !holding && <Txt variant="tiny" muted center>{s.snaps.holdToKeep}</Txt>}
         {row?.allow_save && (
-          <Button
-            small
-            variant="glass"
-            title={saved === 'yes' ? s.snaps.savedToVault : s.snaps.saveToVault}
-            loading={saved === 'saving'}
-            disabled={saved === 'yes'}
-            onPress={saveToVault}
-            icon={<Ionicons name="lock-closed" size={16} color={colors.text} />}
-          />
+          <View style={styles.saveRow}>
+            <Button
+              small
+              variant="glass"
+              title={saved === 'yes' ? s.snaps.savedToVault : s.snaps.saveToVault}
+              loading={saved === 'saving'}
+              disabled={saved === 'yes'}
+              onPress={saveToVault}
+              icon={<Ionicons name="lock-closed" size={16} color={colors.text} />}
+            />
+            <Button small variant="glass" title={s.snaps.saveToDevice} onPress={saveToDevice} icon={<Ionicons name="download-outline" size={16} color={colors.text} />} />
+          </View>
         )}
+        {row && !row.allow_save && <Txt variant="tiny" muted center>{s.snaps.savingOff}</Txt>}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  saveRow: { flexDirection: 'row', gap: space.sm, justifyContent: 'center' },
   root: { flex: 1, backgroundColor: '#000' },
   center: { alignItems: 'center', justifyContent: 'center' },
   loading: { alignItems: 'center', gap: space.lg, padding: space.xl },

@@ -119,7 +119,12 @@ async function signIn(p, username) {
     await stack.waitFor({ timeout: T });
     log('B sees the incoming snap');
     await stack.click();
-    await B.waitForTimeout(2500);
+    await B.waitForTimeout(800);
+    // the sender allowed saving (default): B keeps the snap in the encrypted vault before it disappears
+    await B.getByText('پاشەکەوت لە گەنجینە', { exact: true }).click({ timeout: T });
+    await B.getByText('لە گەنجینە پاشەکەوت کرا', { exact: false }).waitFor({ timeout: T });
+    log('B saved the snap to the vault');
+    await B.waitForTimeout(1200);
     await shot(B, '8-snap-view');
     await B.waitForTimeout(6000); // 5 s timer → auto-close
     await shot(B, '9-after-snap');

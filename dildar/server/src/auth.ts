@@ -1,5 +1,5 @@
 /**
- * Email + password accounts (PBKDF2-SHA256, 100k iterations, per-user salt),
+ * Username + password accounts (the `email` column stores the lowercase username) (PBKDF2-SHA256, 100k iterations, per-user salt),
  * opaque bearer tokens stored hashed. The deployment allows at most
  * MAX_USERS accounts (default 2) — sign-up closes once you both exist.
  */
@@ -8,7 +8,7 @@ import { HttpError, addMs, b64, json, nowIso, randomToken, safeEqual, sha256Hex,
 
 const ITERATIONS = 100_000; // Workers' PBKDF2 ceiling
 const SESSION_MS = 180 * 24 * 3600_000;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NAME_RE = /^\S{2,60}$/; // username: 2-60 characters, no spaces
 
 async function pbkdf2(password: string, salt: string, iterations: number): Promise<string> {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
@@ -32,14 +32,16 @@ type Creds = { email?: unknown; password?: unknown };
 function readCreds(body: Creds): { email: string; password: string } {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!EMAIL_RE.test(email)) throw new HttpError(400, 'invalid_email');
+  if (!NAME_RE.test(email)) throw new HttpError(400, 'invalid_username');
   if (password.length < 8) throw new HttpError(400, 'weak_password');
   return { email, password };
 }
 
 export async function signUp(env: Env, body: Creds): Promise<Response> {
   const { email, password } = readCreds(body);
-  const max = Number(env.MAX_USERS ?? '2') || 2;
+  // MAX_USERS = 0 closes public sign-up completely (accounts come from `npm run seed`)
+  const parsed = Number(env.MAX_USERS ?? '2');
+  const max = Number.isFinite(parsed) ? parsed : 2;
   const count = await env.DB.prepare('SELECT count(*) AS n FROM users').first<{ n: number }>();
   if ((count?.n ?? 0) >= max) throw new HttpError(403, 'signups_closed');
   const exists = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first();

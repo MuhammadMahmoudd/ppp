@@ -69,6 +69,7 @@ export const en: Strings = {
     welcomeSubtitle: 'A private place just for the two of us',
     signIn: 'Sign in',
     signUp: 'Create account',
+    username: 'Username',
     email: 'Email',
     password: 'Password',
     name: 'Your name',
@@ -78,7 +79,9 @@ export const en: Strings = {
     checkEmail: 'Check your email to confirm, then sign in.',
     signOut: 'Sign out',
     errors: {
-      invalid: 'Wrong email or password',
+      invalid: 'Wrong username or password',
+      tooMany: 'Too many attempts, try again in 15 minutes',
+      network: "Can't reach the server — check your connection",
       weakPassword: 'Password must be at least 8 characters',
       generic: "That didn't work, please try again",
       notConfigured: 'Supabase is not configured — fill in .env',

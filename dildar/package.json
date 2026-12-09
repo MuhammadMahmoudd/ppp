@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/vazirmatn": "^0.4.1",
+    "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "^2.2.0",
@@ -80,7 +80,8 @@
     "db:migrate": "wrangler d1 migrations apply dildar --remote",
     "deploy": "npm run build:web && wrangler deploy",
     "test:e2e": "node e2e/run.mjs",
-    "deploy:api": "wrangler deploy -c wrangler.api.jsonc"
+    "deploy:api": "wrangler deploy -c wrangler.api.jsonc",
+    "seed": "node server/seed.mjs"
   },
   "private": true,
   "jest": {

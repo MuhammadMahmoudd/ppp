@@ -24,6 +24,6 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "CoupleRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CoupleRoom"] }],
   "triggers": { "crons": ["* * * * *"] },
-  "vars": { "MAX_USERS": "2" },
+  "vars": { "MAX_USERS": "0" },
   "observability": { "enabled": true }
 }

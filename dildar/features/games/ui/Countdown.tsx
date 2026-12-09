@@ -28,7 +28,7 @@ export function Countdown({ endsAt, onEnd, big }: { endsAt: string | null; onEnd
 }
 
 const styles = StyleSheet.create({
-  big: { fontSize: 64, lineHeight: 80, fontFamily: 'Vazirmatn_800ExtraBold', direction: 'ltr' },
-  small: { fontSize: 20, lineHeight: 28, fontFamily: 'Vazirmatn_600SemiBold', direction: 'ltr' },
+  big: { fontSize: 64, lineHeight: 80, fontFamily: 'IBMPlexSansArabic_700Bold', direction: 'ltr' },
+  small: { fontSize: 20, lineHeight: 28, fontFamily: 'IBMPlexSansArabic_600SemiBold', direction: 'ltr' },
   hot: { color: colors.accent },
 });

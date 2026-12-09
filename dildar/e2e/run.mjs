@@ -5,11 +5,12 @@ import { execSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
 const env = { ...process.env, EXPO_NO_TELEMETRY: '1', CI: '1', WRANGLER_SEND_METRICS: 'false', EXPO_PUBLIC_API_URL: '' };
-const sh = (cmd) => execSync(cmd, { stdio: 'inherit', env });
+const sh = (cmd, extra = {}) => execSync(cmd, { stdio: 'inherit', env: { ...env, ...extra } });
 
 sh('npx expo export --platform web --output-dir dist');
 rmSync('.wrangler/state', { recursive: true, force: true });
 sh('npx wrangler d1 migrations apply dildar --local');
+sh('node server/seed.mjs Sima Mohammed --local', { DILDAR_PASSWORD: 'e2e-test-password' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', '8787', '--ip', '127.0.0.1'], { env, stdio: 'ignore', detached: true });
 try {
   for (let i = 0; i < 60; i++) {

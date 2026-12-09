@@ -118,6 +118,6 @@ const styles = StyleSheet.create({
   cards: { flexDirection: 'row', justifyContent: 'center', gap: space.xl },
   playing: { width: 110, height: 150, borderRadius: radius.lg, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center', gap: 4 },
   lost: { borderWidth: 3, borderColor: colors.accent },
-  face: { fontSize: 52, lineHeight: 64, color: colors.deepRed, fontFamily: 'Vazirmatn_800ExtraBold' },
+  face: { fontSize: 52, lineHeight: 64, color: colors.deepRed, fontFamily: 'IBMPlexSansArabic_700Bold' },
   quiz: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface },
 });

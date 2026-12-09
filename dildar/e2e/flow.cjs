@@ -21,11 +21,13 @@ async function user(browser, name) {
 }
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${p.uname}-${n}.png`) });
 
-async function signUp(p, email) {
-  await p.getByText('هەژمارت نییە؟ دروستی بکە').click();
-  await p.locator('input').nth(0).fill(email);
-  await p.locator('input').nth(1).fill('correct horse 1');
-  await p.getByText('هەژمار دروستکردن', { exact: true }).click();
+// throwaway password for the local test database only (run.mjs seeds the same one)
+const PASSWORD = process.env.E2E_PASSWORD || 'e2e-test-password';
+
+async function signIn(p, username) {
+  await p.locator('input').nth(0).fill(username);
+  await p.locator('input').nth(1).fill(PASSWORD);
+  await p.getByText('چوونەژوورەوە', { exact: true }).last().click();
   await p.getByText('دواتر', { exact: true }).waitFor({ timeout: T }); // key backup step
   await shot(p, '1-keys');
   await p.getByText('دواتر', { exact: true }).click();
@@ -33,36 +35,28 @@ async function signUp(p, email) {
   await p.getByText('من تەمەنم ١٨ ساڵ', { exact: false }).click();
 }
 
-async function profile(p, name) {
-  await p.getByText('خۆت بناسێنە').waitFor({ timeout: T });
-  await p.locator('input').nth(0).fill(name);
-  await shot(p, '3-profile');
-  await p.getByText('تەواو', { exact: true }).click();
-}
-
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const A = await user(browser, 'A');
   const B = await user(browser, 'B');
   try {
-    await signUp(A, 'ari@x.test');
-    log('A signed up');
+    await signIn(A, 'sima');
+    log('A signed in (Sima)');
     await A.getByText('من کۆدەکە دروست دەکەم').click();
     const codeText = await A.getByText(/^\d{3} \d{3}$/).textContent({ timeout: T });
     const code = codeText.replace(/\s/g, '');
     log('A code', code);
     await shot(A, '2-code');
 
-    await signUp(B, 'bahar@x.test');
-    log('B signed up');
+    await signIn(B, 'mohammed');
+    log('B signed in (Mohammed)');
     await B.getByText('کۆدم هەیە').click();
     await B.locator('input').last().fill(code);
     await B.getByText('پەیوەستبوون', { exact: true }).last().click();
     log('B redeemed');
 
-    await profile(B, 'Bahar');
-    await profile(A, 'Ari');
-    log('profiles set');
+    // names are already set by the seed, so the profile step is skipped
+    log('paired, profiles already named');
     await A.waitForTimeout(2500);
     await shot(A, '4-home');
     await shot(B, '4-home');
@@ -118,7 +112,7 @@ async function profile(p, name) {
     // ── snap: A takes a photo and sends it, B opens it once ──
     await A.locator('[aria-label="کامێرا"]').last().click();
     await A.getByLabel('وێنە بگرە — ڕایبگرە بۆ ڤیدیۆ').first().click({ timeout: T });
-    await A.locator('[aria-label*="Bahar"]').first().click({ timeout: T });
+    await A.locator('[aria-label*="Mohammed"]').first().click({ timeout: T });
     log('A sent a snap');
     await B.locator('[aria-label="کامێرا"]').last().click();
     const stack = B.getByLabel(TAP_TO_OPEN).first();

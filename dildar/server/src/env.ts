@@ -3,6 +3,6 @@ export interface Env {
   MEDIA: R2Bucket;
   ROOMS: DurableObjectNamespace;
   ASSETS?: Fetcher;
-  /** How many accounts this deployment allows (default 2: just the two of you). */
+  /** Accounts that may self-register (0 = sign-up closed; the two accounts are created by `npm run seed`). */
   MAX_USERS?: string;
 }

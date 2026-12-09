@@ -15,31 +15,28 @@ import { haptic } from '@/lib/haptics';
 
 export default function Welcome() {
   const s = useStrings();
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
   const submit = async () => {
     setError(null);
-    setInfo(null);
-    if (password.length < 8) return setError(s.auth.errors.weakPassword);
+    if (!username.trim() || !password) return setError(s.auth.errors.invalid);
     setBusy(true);
     try {
-      if (mode === 'signIn') {
-        const { error: e } = await api.auth.signInWithPassword({ email: email.trim(), password });
-        if (e) throw e;
-      } else {
-        const { data, error: e } = await api.auth.signUp({ email: email.trim(), password });
-        if (e) throw e;
-        if (!data.session) setInfo(s.auth.checkEmail);
-      }
+      const { error: e } = await api.auth.signInWithPassword({ email: username.trim(), password });
+      if (e) throw e;
       haptic.success();
     } catch (e) {
       haptic.error();
-      setError(errorCode(e) === 'invalid_login' ? s.auth.errors.invalid : s.auth.errors.generic);
+      const code = errorCode(e);
+      const map: Record<string, string> = {
+        invalid_login: s.auth.errors.invalid,
+        too_many_attempts: s.auth.errors.tooMany,
+        network: s.auth.errors.network,
+      };
+      setError(map[code] ?? s.auth.errors.generic);
     } finally {
       setBusy(false);
     }
@@ -59,12 +56,10 @@ export default function Welcome() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(120).springify()} style={styles.form}>
-            <Input label={s.auth.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
-            <Input label={s.auth.password} value={password} onChangeText={setPassword} secureTextEntry textContentType={mode === 'signUp' ? 'newPassword' : 'password'} onSubmitEditing={submit} />
+            <Input label={s.auth.username} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" />
+            <Input label={s.auth.password} value={password} onChangeText={setPassword} secureTextEntry textContentType="password" onSubmitEditing={submit} />
             {error ? <Txt color={colors.danger} center>{error}</Txt> : null}
-            {info ? <Txt color={colors.success} center>{info}</Txt> : null}
-            <Button title={mode === 'signIn' ? s.auth.signIn : s.auth.signUp} onPress={submit} loading={busy} />
-            <Button variant="ghost" title={mode === 'signIn' ? s.auth.noAccount : s.auth.haveAccount} onPress={() => setMode(mode === 'signIn' ? 'signUp' : 'signIn')} small />
+            <Button title={s.auth.signIn} onPress={submit} loading={busy} />
           </Animated.View>
         </KeyboardAwareScrollView>
       </SafeAreaView>

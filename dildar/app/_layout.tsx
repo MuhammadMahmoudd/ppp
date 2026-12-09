@@ -6,7 +6,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { useFonts, Vazirmatn_400Regular, Vazirmatn_600SemiBold, Vazirmatn_800ExtraBold } from '@expo-google-fonts/vazirmatn';
+import {
+  useFonts,
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { DevSettings, Platform, StyleSheet } from 'react-native';
 import { loadSettings } from '@/lib/settings';
 import { applyDirection } from '@/lib/i18n';
@@ -84,7 +89,7 @@ function Shell() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Vazirmatn_400Regular, Vazirmatn_600SemiBold, Vazirmatn_800ExtraBold });
+  const [fontsLoaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

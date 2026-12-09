@@ -38,9 +38,9 @@ export const radius = { sm: 12, md: 16, lg: 20, xl: 24, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 export const fonts = {
-  regular: 'Vazirmatn_400Regular',
-  semibold: 'Vazirmatn_600SemiBold',
-  bold: 'Vazirmatn_800ExtraBold',
+  regular: 'IBMPlexSansArabic_400Regular',
+  semibold: 'IBMPlexSansArabic_600SemiBold',
+  bold: 'IBMPlexSansArabic_700Bold',
 } as const;
 
 export const type = {

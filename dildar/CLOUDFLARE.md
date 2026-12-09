@@ -43,12 +43,25 @@ The free tier is 10 GB, but Cloudflare asks for a payment method once. Then:
 npx wrangler r2 bucket create dildar-media
 ```
 
-### 3. Deploy
+### 3. Deploy (website + backend in one go)
 ```bash
 npm run deploy
 ```
 This builds the website (`dist/`) and uploads the Worker. At the end it prints
 your address, e.g. **https://dildar.your-name.workers.dev**. That's your app.
+Because the website and the backend share one address, there is nothing else
+to configure.
+
+### 4. Create the two accounts
+Sign-up is closed on purpose. You create the two accounts yourself, once, and
+the password is typed only on your computer (it is never stored in the code):
+```bash
+DILDAR_PASSWORD='your-password' npm run seed -- Sima Mohammed
+```
+(On Windows PowerShell: `$env:DILDAR_PASSWORD='your-password'; npm run seed -- Sima Mohammed`.)
+The usernames are the names in lowercase: `sima` and `mohammed`. Longer
+passwords are safer, since anyone on the internet can try to sign in
+(10 wrong tries lock a username for 15 minutes).
 
 ---
 
@@ -59,15 +72,14 @@ your address, e.g. **https://dildar.your-name.workers.dev**. That's your app.
    icon**. It runs full-screen like an app. Do everything from that icon
    from now on: on iPhone a home-screen app keeps its own storage, separate
    from Safari, so a key created in a Safari tab wouldn't be there.
-3. Each of you: create an account, then on the key step set a **backup
-   passphrase** (write it down offline).
-4. You: tick 18+ → **I'll create the code**. Her: tick 18+ → **I have a code**
-   → enter it.
+3. Each of you signs in with your username and password, then on the key
+   step sets a **backup passphrase** (write it down offline).
+4. One of you: tick 18+ → **I'll create the code**. The other: tick 18+ →
+   **I have a code** → enter it.
 5. Compare the **safety code** (Settings › Security) on a call.
 
-The deployment only ever allows **2 accounts** (`MAX_USERS` in
-`wrangler.jsonc`), so once you've both signed up nobody else can register.
-Only two people can ever pair, and the database enforces that too.
+Public sign-up is closed, so nobody else can create an account. Only two
+people can ever pair, and the database enforces that too.
 
 ---
 

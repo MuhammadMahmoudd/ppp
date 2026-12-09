@@ -176,6 +176,6 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   dim: { opacity: 0.4 },
   codeBox: { paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.lg, backgroundColor: colors.surfaceStrong },
-  code: { fontSize: 44, lineHeight: 60, letterSpacing: 6, fontFamily: 'Vazirmatn_800ExtraBold', direction: 'ltr' },
+  code: { fontSize: 44, lineHeight: 60, letterSpacing: 6, fontFamily: 'IBMPlexSansArabic_700Bold', direction: 'ltr' },
   codeInput: { fontSize: 32, letterSpacing: 10, textAlign: 'center' },
 });

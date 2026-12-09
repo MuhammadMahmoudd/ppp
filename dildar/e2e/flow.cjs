@@ -15,6 +15,7 @@ async function user(browser, name) {
   p.on('pageerror', (e) => p.errs.push('pageerror: ' + e.message));
   p.on('console', (m) => m.type() === 'error' && p.errs.push('console: ' + m.text()));
   p.on('dialog', (d) => d.accept());
+  p.on('response', async (r) => { if (r.status() >= 400 && r.url().includes('/api/')) log(name, 'HTTP', r.status(), r.request().method(), r.url().replace(/^https?:\/\/[^/]+/, ''), (await r.text().catch(() => '')).slice(0, 120)); });
   await p.goto(URL, { waitUntil: 'networkidle' });
   p.uname = name;
   return p;
@@ -122,6 +123,8 @@ async function signIn(p, username) {
     await B.waitForTimeout(800);
     // the sender allowed saving (default): B keeps the snap in the encrypted vault before it disappears
     await B.getByText('پاشەکەوت لە گەنجینە', { exact: true }).click({ timeout: T });
+    await B.waitForTimeout(1500);
+    await shot(B, '8a-after-save-click');
     await B.getByText('لە گەنجینە پاشەکەوت کرا', { exact: false }).waitFor({ timeout: T });
     log('B saved the snap to the vault');
     await B.waitForTimeout(1200);
@@ -129,6 +132,19 @@ async function signIn(p, username) {
     await B.waitForTimeout(6000); // 5 s timer → auto-close
     await shot(B, '9-after-snap');
     log((await B.getByLabel(TAP_TO_OPEN).count()) === 0 ? 'snap is gone after viewing' : 'snap still listed');
+
+    // ── birthday gift: B (Mohammed) writes a gift, A (Sima) sees the 🎁 button and opens it ──
+    await B.goto(URL + 'closeness/gift', { waitUntil: 'networkidle' });
+    await B.locator('textarea, input').nth(1).fill('ڕۆژی لەدایکبوونت پیرۆز بێت جانەکەم ❤️');
+    await B.getByText('ناردنی هەدیە 🎁', { exact: true }).click({ timeout: T });
+    await A.getByText('هەدیەیەکت هەیە! 🎁').first().waitFor({ timeout: T });
+    log('A sees the gift button');
+    await shot(A, '10-gift-button');
+    await A.getByText('هەدیەیەکت هەیە! 🎁').first().click();
+    await A.getByText('بکەرەوە', { exact: false }).first().click({ timeout: T });
+    await A.getByText('ڕۆژی لەدایکبوونت پیرۆز بێت جانەکەم ❤️').waitFor({ timeout: T });
+    log('A opened the gift and read the letter');
+    await shot(A, '11-gift-open');
   } catch (e) {
     log('FAILED:', e.message.split('\n')[0]);
     process.exitCode = 1;

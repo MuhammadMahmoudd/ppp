@@ -29,6 +29,16 @@ import { StripRoom } from '@/features/games/rooms/StripRoom';
 import { RoleplayRoom } from '@/features/games/rooms/RoleplayRoom';
 import { TeaseRoom } from '@/features/games/rooms/TeaseRoom';
 import { KnowMeRoom } from '@/features/games/rooms/KnowMeRoom';
+import { NeverHaveIRoom } from '@/features/games/rooms/NeverHaveIRoom';
+import { WhoMoreRoom } from '@/features/games/rooms/WhoMoreRoom';
+import { TwoTruthsRoom } from '@/features/games/rooms/TwoTruthsRoom';
+import { TicTacToeRoom } from '@/features/games/rooms/TicTacToeRoom';
+import { Connect4Room } from '@/features/games/rooms/Connect4Room';
+import { DrawGuessRoom } from '@/features/games/rooms/DrawGuessRoom';
+import { DateNightRoom } from '@/features/games/rooms/DateNightRoom';
+import { dnBothCount } from '@/features/games/moreLogic';
+import { planById } from '@/features/games/dateNights';
+import { textOf } from '@/features/decks/text';
 import type { RoomProps } from '@/features/games/rooms/types';
 
 export default function GameRoomScreen() {
@@ -67,12 +77,17 @@ export default function GameRoomScreen() {
           if (ok && st && couple && userId && sharedKey && gameType) {
             const meScore = st.scores[userId] ?? 0;
             const themScore = partner ? st.scores[partner.user_id] ?? 0 : 0;
+            const plan = st.game === 'date_night' ? planById(st.planId) : null;
+            const summary =
+              st.game === 'date_night' && plan
+                ? fmt(s.games.dateNight.resultSummary, { plan: textOf(plan.title, locale), done: dnBothCount(st), total: plan.steps.length })
+                : fmt(s.games.resultSummary, { game: s.games.names[gameType], me: meScore, them: themScore });
             await postMessage({
               coupleId: couple.id,
               senderId: userId,
               key: sharedKey,
               type: 'game_result',
-              body: { t: 'game_result', game: gameType, summary: fmt(s.games.resultSummary, { game: s.games.names[gameType], me: meScore, them: themScore }), sessionId: id },
+              body: { t: 'game_result', game: gameType, summary, sessionId: id },
               meta: { game_session: id },
             });
           }
@@ -132,7 +147,13 @@ export default function GameRoomScreen() {
         />
       }
     >
-      <KeyboardAwareScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" bottomOffset={24}>
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.pad}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={24}
+        // the drawer's finger must draw, not scroll
+        scrollEnabled={!(st.game === 'draw_guess' && st.phase === 'drawing' && st.drawer === userId)}
+      >
         <View style={styles.status}>
           <Txt variant="tiny" muted>
             {room.partnerHere ? fmt(s.games.partnerHere, { name: base.partnerName }) : fmt(s.games.partnerAway, { name: base.partnerName })}
@@ -147,6 +168,13 @@ export default function GameRoomScreen() {
         {st.game === 'roleplay' && <RoleplayRoom {...props(st)} />}
         {st.game === 'tease_timer' && <TeaseRoom {...props(st)} />}
         {st.game === 'know_me' && <KnowMeRoom {...props(st)} />}
+        {st.game === 'never_have_i' && <NeverHaveIRoom {...props(st)} />}
+        {st.game === 'who_more' && <WhoMoreRoom {...props(st)} />}
+        {st.game === 'two_truths' && <TwoTruthsRoom {...props(st)} />}
+        {st.game === 'tictactoe' && <TicTacToeRoom {...props(st)} />}
+        {st.game === 'connect4' && <Connect4Room {...props(st)} />}
+        {st.game === 'draw_guess' && <DrawGuessRoom {...props(st)} />}
+        {st.game === 'date_night' && <DateNightRoom {...props(st)} />}
         {!readOnly && <Button title={s.games.finish} variant="ghost" small onPress={finish} style={styles.finish} />}
       </KeyboardAwareScrollView>
     </Screen>

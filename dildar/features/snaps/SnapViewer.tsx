@@ -118,11 +118,14 @@ export function SnapViewer({ id }: { id: string }) {
     };
   }, [id, userId, sharedKey]);
 
-  // always wipe the plaintext temp file
+  // always wipe the plaintext temp file when the media changes or the viewer closes
   useEffect(() => () => {
     if (media?.kind === 'video') deleteTempFile(media.uri);
-    bytes.current = null;
   }, [media]);
+  // keep the decrypted bytes (needed for "save") only while the viewer is open
+  useEffect(() => () => {
+    bytes.current = null;
+  }, []);
 
   const spicy = !!row?.spicy_blur;
   const revealed = phase === 'ready' && (!spicy || holding);

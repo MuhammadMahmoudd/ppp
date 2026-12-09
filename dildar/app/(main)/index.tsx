@@ -8,6 +8,7 @@ import { ChatHome } from '@/features/chat/ChatHome';
 import { CameraScreen } from '@/features/snaps/CameraScreen';
 import { GamesHome } from '@/features/games/GamesHome';
 import { MilestoneCelebration } from '@/features/streaks/MilestoneCelebration';
+import { GiftBanner } from '@/features/closeness/GiftBanner';
 import { OfflineBanner } from '@/components/States';
 
 function renderPage(p: PageName, active: boolean) {
@@ -22,7 +23,8 @@ export default function Home() {
     <View style={styles.root}>
       <Pager render={renderPage} initial="camera">
         <TopBar />
-        <BottomNav />
+        <GiftBanner />
+      <BottomNav />
       </Pager>
       <View style={styles.offline} pointerEvents="none"><OfflineBanner /></View>
       <MilestoneCelebration />

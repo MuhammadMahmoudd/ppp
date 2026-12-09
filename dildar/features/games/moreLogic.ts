@@ -185,6 +185,7 @@ export function ttReveal(s: TwoTruthsState, index: number, salt: string): TwoTru
 }
 
 export function ttNext(s: TwoTruthsState): TwoTruthsState {
+  if (s.phase !== 'revealed') return s;
   return bump(s, { author: other(s.players, s.author), phase: 'writing', statements: null, lieCommit: null, guess: null, lie: null, verified: null, round: s.round + 1 });
 }
 
@@ -229,6 +230,7 @@ export function tttMove(s: TttState, actor: string, idx: number): TttState {
 }
 
 export function tttRematch(s: TttState): TttState {
+  if (!s.winner) return s;
   const first = other(s.players, s.first);
   return bump(s, { board: tttEmpty(), first, turn: first, winner: null, line: null, round: s.round + 1 });
 }
@@ -285,6 +287,7 @@ export function c4Drop(s: C4State, actor: string, col: number): C4State {
 }
 
 export function c4Rematch(s: C4State): C4State {
+  if (!s.winner) return s;
   const first = other(s.players, s.first);
   return bump(s, { board: c4Empty(), first, turn: first, winner: null, line: null, lastDrop: null, round: s.round + 1 });
 }
@@ -307,16 +310,17 @@ export type DrawState = MoreCommon & {
   result: 'solved' | 'gave_up' | null;
   word: { id: string; text: Txt; salt: string } | null;
   verified: boolean | null;
-  used: string[];
 };
 
 export const dgCommitValue = (wordId: string) => `word:${wordId}`;
 
 export function dgPick(s: DrawState, actor: string, wordId: string, salt: string, wordLength: number): DrawState {
-  if (actor !== s.drawer || s.phase !== 'pick') return s;
+  // a new word may be picked before the first stroke or guess
+  const fresh = s.phase === 'pick' || (s.phase === 'drawing' && !s.strokes.length && !s.guesses.length);
+  if (actor !== s.drawer || !fresh) return s;
   return bump(s, {
     phase: 'drawing', wordCommit: commit(dgCommitValue(wordId), salt), wordLength, strokes: [], guesses: [],
-    result: null, word: null, verified: null, used: [...s.used.slice(-100), wordId],
+    result: null, word: null, verified: null,
   });
 }
 
@@ -363,6 +367,7 @@ export function dgFinish(s: DrawState, actor: string, solved: boolean, word: { i
 }
 
 export function dgNext(s: DrawState): DrawState {
+  if (s.phase !== 'done') return s;
   return bump(s, {
     drawer: other(s.players, s.drawer), phase: 'pick', wordCommit: null, wordLength: null, strokes: [], guesses: [],
     result: null, word: null, verified: null, round: s.round + 1,
@@ -465,7 +470,7 @@ export function moreInitialState(game: MoreGame, players: Players, starter: stri
     case 'connect4':
       return { ...base, game, board: c4Empty(), first: starter, turn: starter, winner: null, line: null, lastDrop: null };
     case 'draw_guess':
-      return { ...base, game, drawer: starter, phase: 'pick', wordCommit: null, wordLength: null, strokes: [], guesses: [], result: null, word: null, verified: null, used: [] };
+      return { ...base, game, drawer: starter, phase: 'pick', wordCommit: null, wordLength: null, strokes: [], guesses: [], result: null, word: null, verified: null };
     case 'date_night':
       return { ...base, game, planId: null, ticks: {}, endsAt: null, qIndex: 0, done: false };
   }

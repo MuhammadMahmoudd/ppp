@@ -17,10 +17,10 @@ import { useSession } from '@/lib/session';
 import { onBroadcast, subscribeTable } from '@/lib/realtime';
 import { haptic } from '@/lib/haptics';
 import type { GameSessionRow, GameType } from '@/lib/database.types';
-import { GAME_EMOJI } from './logic';
+import { GAME_EMOJI, GAME_ORDER } from './logic';
 
 type Invite = { id: string; game: GameType };
-const GAME_TYPES: GameType[] = ['truth_dare', 'dice', 'would_you_rather', 'strip', 'roleplay', 'tease_timer', 'know_me'];
+const GAME_TYPES: GameType[] = GAME_ORDER;
 
 export function GameInviteBanner() {
   const s = useStrings();

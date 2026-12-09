@@ -23,7 +23,8 @@ import { useReducedMotion } from '@/lib/settings';
 import type { EnvelopeRow } from '@/lib/database.types';
 import { useNow } from '@/features/closeness/hooks';
 import { countdownParts } from '@/features/closeness/logic';
-import { CountdownDigits } from '@/features/closeness/ui';
+import { CountdownDigits, HeartsBurst } from '@/features/closeness/ui';
+import { isGiftTitle } from '@/features/closeness/gift';
 
 type Loaded = { env: EnvelopeRow; title: string | null; letter: string | null };
 
@@ -80,6 +81,10 @@ export default function EnvelopeScreen() {
     }
   }, [lockedUntil, isLocked, loaded, load]);
 
+  const isGift = isGiftTitle(loaded?.title);
+  const [burst, setBurst] = useState(false);
+  const endBurst = useCallback(() => setBurst(false), []);
+
   const open = async () => {
     setBusy(true);
     const { error: err } = await api.rpc('open_envelope', { p_id: id });
@@ -89,6 +94,7 @@ export default function EnvelopeScreen() {
       return;
     }
     haptic.success();
+    if (isGift) setBurst(true);
     await load();
   };
 
@@ -121,6 +127,8 @@ export default function EnvelopeScreen() {
         <Button title={loaded.env.kind === 'when' ? e.openNow : e.open} onPress={open} loading={busy} />
       )}
 
+      {isGift && isOpen && <Txt variant="heading" center>{s.closeness.gift.openedBanner}</Txt>}
+      {burst && <HeartsBurst onDone={endBurst} />}
       {isOpen && (
         <Animated.View style={[styles.paper, paperStyle]}>
           <Txt style={styles.letter}>{loaded.letter ?? s.states.decryptFailed}</Txt>

@@ -3,19 +3,30 @@
  * custom cards (any level; level 4 exists ONLY as custom cards).
  */
 import type { DeckKind, Heat } from '@/lib/database.types';
-import { STARTER_CARDS, STARTER_DICE, STARTER_WYR } from './starter';
+import { STARTER_CARDS, STARTER_DICE, STARTER_NHIE, STARTER_WHO, STARTER_WYR } from './starter';
 import { splitPair, type Txt } from './text';
 import type { CardView } from './api';
 
-export type PoolCard = { id: string; heat: Heat; text: Txt; custom: boolean; category?: string };
+export type PoolCard = { id: string; heat: Heat; text: Txt; custom: boolean; category?: string; proof?: 'snap' | 'voice' };
 export type WyrCard = { id: string; heat: Heat; a: Txt; b: Txt };
 export type DieDef = { id: string; name: Txt; faces: Txt[] };
 
-export function poolFor(kind: DeckKind, custom: CardView[], filter: { heat?: Heat; maxHeat?: Heat } = {}): PoolCard[] {
+export function poolFor(kind: DeckKind, custom: CardView[], filter: { heat?: Heat; maxHeat?: Heat; category?: string } = {}): PoolCard[] {
   const ok = (h: Heat) => (filter.heat ? h === filter.heat : filter.maxHeat ? h <= filter.maxHeat : true);
-  const starter = STARTER_CARDS.filter((c) => c.kind === kind && ok(c.heat)).map((c): PoolCard => ({ id: c.id, heat: c.heat, text: c.text, custom: false }));
-  const mine = custom.filter((c) => c.kind === kind && ok(c.heat)).map((c): PoolCard => ({ id: c.id, heat: c.heat, text: c.text, custom: true, category: c.category }));
+  const cat = (c?: string) => !filter.category || c === filter.category;
+  const starter = STARTER_CARDS.filter((c) => c.kind === kind && ok(c.heat) && cat(c.category)).map(
+    (c): PoolCard => ({ id: c.id, heat: c.heat, text: c.text, custom: false, category: c.category, proof: c.proof }),
+  );
+  const mine = custom.filter((c) => c.kind === kind && ok(c.heat) && cat(c.category)).map((c): PoolCard => ({ id: c.id, heat: c.heat, text: c.text, custom: true, category: c.category }));
   return [...starter, ...mine];
+}
+
+/** Never Have I Ever / Who's More Likely: sweet = level 1, spicy = levels 2–3 (spicy needs both partners opted in). */
+export type PromptCard = { id: string; text: Txt };
+export function promptPool(game: 'never_have_i' | 'who_more', pool: 'sweet' | 'spicy', spicyActive: boolean): PromptCard[] {
+  const src = game === 'never_have_i' ? STARTER_NHIE : STARTER_WHO;
+  if (pool === 'spicy' && !spicyActive) return [];
+  return src.filter((c) => (pool === 'sweet' ? c.heat === 1 : c.heat >= 2)).map((c) => ({ id: c.id, text: c.text }));
 }
 
 export function wyrPool(custom: CardView[], maxHeat: Heat): WyrCard[] {

@@ -28,6 +28,7 @@ export default function ClosenessHub() {
       <MissYouButton />
       <View style={styles.bleed}><CountdownHeader /></View>
       <View style={styles.grid}>
+        <Tile emoji="🎁" title={c.gift.title} subtitle={c.gift.hubBody} wide onPress={() => router.push('/closeness/gift' as never)} />
         <Tile emoji="🫶" title={c.touch.title} subtitle={c.touch.body} onPress={() => router.push('/closeness/touch')} />
         <Tile emoji="💬" title={c.question.title} onPress={() => router.push('/closeness/question')} />
         <Tile emoji="⏰" title={c.scheduler.title} subtitle={c.scheduler.body} onPress={() => router.push('/closeness/scheduler')} />

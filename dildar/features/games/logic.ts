@@ -8,7 +8,7 @@ import type { GameType, Heat } from '@/lib/database.types';
 import { commit, verifyCommit } from '@/lib/crypto';
 import type { Txt } from '@/features/decks/text';
 import type { DieDef, PoolCard, WyrCard } from '@/features/decks/pools';
-import { moreInitialState, MORE_GAMES, type MoreGame, type MoreState } from './moreLogic';
+import { moreInitialState, type MoreGame, type MoreState } from './moreLogic';
 
 export * from './moreLogic';
 
@@ -108,7 +108,6 @@ export function pickFresh<T extends { id: string }>(arr: T[], used: string[], rn
 }
 
 export function initialState(game: GameType, players: Players, starter: string, opts: { heat?: Heat; dice?: DieDef[] } = {}): GameState {
-  if ((MORE_GAMES as GameType[]).includes(game)) return moreInitialState(game as MoreGame, players, starter);
   const base: Common = { v: 1, players, scores: { [players.a]: 0, [players.b]: 0 }, round: 1, updatedAt: now() };
   switch (game) {
     case 'truth_dare':
@@ -125,6 +124,8 @@ export function initialState(game: GameType, players: Players, starter: string, 
       return { ...base, game, leader: null, durationSec: 30, endsAt: null, prompt: null, heat: 1 };
     case 'know_me':
       return { ...base, game, subject: starter, question: null, guess: null, verdict: null, answer: null };
+    default:
+      return moreInitialState(game as MoreGame, players, starter);
   }
 }
 

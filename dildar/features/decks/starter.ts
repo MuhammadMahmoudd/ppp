@@ -5,15 +5,31 @@
  * ever filled with cards the couple writes themselves.
  */
 import type { DeckKind, Heat } from '@/lib/database.types';
+import {
+  FORFEITS_LD, LD_DARES_1, LD_DARES_2, LD_DARES_3, LD_TRUTHS_1, LD_TRUTHS_2, LD_TRUTHS_3, NHIE, WHO, WYR_LD,
+  type R2, type RP,
+} from './starterMore';
 
 export type Bi = { ckb: string; en: string };
-export type StarterCard = { id: string; kind: DeckKind; heat: Exclude<Heat, 4>; text: Bi };
+export type StarterProof = 'snap' | 'voice';
+/** category 'ld' = made for long-distance couples; proof = a dare that is best proven by a snap or voice note */
+export type StarterCard = { id: string; kind: DeckKind; heat: Exclude<Heat, 4>; text: Bi; category?: string; proof?: StarterProof };
+export type StarterPrompt = { id: string; heat: Exclude<Heat, 4>; text: Bi };
 export type StarterWyr = { id: string; heat: Exclude<Heat, 4>; a: Bi; b: Bi };
 export type StarterDie = { id: string; name: Bi; faces: Bi[] };
 
 type Row = [string, string];
 const mk = (kind: DeckKind, heat: 1 | 2 | 3, prefix: string, rows: Row[]): StarterCard[] =>
   rows.map(([ckb, en], i) => ({ id: `s:${prefix}${heat}:${i + 1}`, kind, heat, text: { ckb, en } }));
+
+const mkLd = (kind: DeckKind, heat: 1 | 2 | 3, prefix: string, rows: (R2 | RP)[]): StarterCard[] =>
+  rows.map((r, i) => {
+    const [ckb, en] = r;
+    const p = (r as RP)[2];
+    const card: StarterCard = { id: `s:${prefix}${heat}:${i + 1}`, kind, heat, text: { ckb, en }, category: 'ld' };
+    if (p) card.proof = p === 's' ? 'snap' : 'voice';
+    return card;
+  });
 
 // ─── Truths ────────────────────────────────────────────────────────────────
 const TRUTHS_1: Row[] = [
@@ -273,6 +289,14 @@ export const STARTER_CARDS: StarterCard[] = [
   ...mk('dare', 1, 'd', DARES_1),
   ...mk('dare', 2, 'd', DARES_2),
   ...mk('dare', 3, 'd', DARES_3),
+  // long-distance specials (category 'ld')
+  ...mkLd('truth', 1, 'ldt', LD_TRUTHS_1),
+  ...mkLd('truth', 2, 'ldt', LD_TRUTHS_2),
+  ...mkLd('truth', 3, 'ldt', LD_TRUTHS_3),
+  ...mkLd('dare', 1, 'ldd', LD_DARES_1),
+  ...mkLd('dare', 2, 'ldd', LD_DARES_2),
+  ...mkLd('dare', 3, 'ldd', LD_DARES_3),
+  ...FORFEITS_LD.map(([heat, ckb, en], i): StarterCard => ({ id: `s:fx:${i + 1}`, kind: 'forfeit', heat, text: { ckb, en } })),
   ...FORFEITS.map(([heat, ckb, en], i): StarterCard => ({ id: `s:f:${i + 1}`, kind: 'forfeit', heat, text: { ckb, en } })),
   ...TEASES.map(([heat, ckb, en], i): StarterCard => ({ id: `s:tz:${i + 1}`, kind: 'tease', heat, text: { ckb, en } })),
   ...RP_SETTINGS.map(([ckb, en], i): StarterCard => ({ id: `s:rs:${i + 1}`, kind: 'roleplay_setting', heat: 1, text: { ckb, en } })),
@@ -286,3 +310,18 @@ export const STARTER_WYR: StarterWyr[] = W.map(([heat, [ackb, aen], [bckb, ben]]
   a: { ckb: ackb, en: aen },
   b: { ckb: bckb, en: ben },
 }));
+
+STARTER_WYR.push(
+  ...WYR_LD.map(([heat, [ackb, aen], [bckb, ben]], i) => ({
+    id: `s:wl:${i + 1}`,
+    heat,
+    a: { ckb: ackb, en: aen },
+    b: { ckb: bckb, en: ben },
+  })),
+);
+
+/** Never Have I Ever: heat 1 = sweet pool, heat 2–3 = spicy pool (full sentences). */
+export const STARTER_NHIE: StarterPrompt[] = NHIE.map(([heat, ckb, en], i) => ({ id: `s:nh:${i + 1}`, heat, text: { ckb, en } }));
+
+/** Who's More Likely: heat 1 sweet, 2–3 spicy. */
+export const STARTER_WHO: StarterPrompt[] = WHO.map(([heat, ckb, en], i) => ({ id: `s:wm:${i + 1}`, heat, text: { ckb, en } }));

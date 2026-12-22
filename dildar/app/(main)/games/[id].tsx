@@ -22,6 +22,7 @@ import { useScreenGuard } from '@/features/security/useScreenGuard';
 import { useDecks } from '@/features/decks/useDecks';
 import { useGameRoom } from '@/features/games/engine';
 import { SPICY_GAMES, type GameState } from '@/features/games/logic';
+import { gameTitle, packDef, type PackState } from '@/features/games/registry';
 import { TruthDareRoom } from '@/features/games/rooms/TruthDareRoom';
 import { DiceRoom } from '@/features/games/rooms/DiceRoom';
 import { WouldYouRatherRoom } from '@/features/games/rooms/WouldYouRatherRoom';
@@ -50,7 +51,7 @@ export default function GameRoomScreen() {
   const { cards, decks } = useDecks({ refreshOnFocus: true });
   const joined = useRef(false);
   const gameType = room.row?.game_type as GameType | undefined;
-  const isSpicy = !!gameType && SPICY_GAMES.includes(gameType);
+  const isSpicy = !!gameType && (SPICY_GAMES.includes(gameType) || !!packDef(gameType)?.spicy);
   useScreenGuard('game', id, isSpicy);
 
   // The invited partner opening the room flips it to "active".
@@ -78,10 +79,13 @@ export default function GameRoomScreen() {
             const meScore = st.scores[userId] ?? 0;
             const themScore = partner ? st.scores[partner.user_id] ?? 0 : 0;
             const plan = st.game === 'date_night' ? planById(st.planId) : null;
+            const def = packDef(gameType);
             const summary =
-              st.game === 'date_night' && plan
+              def?.summary
+                ? def.summary(st as never, userId, locale)
+                : st.game === 'date_night' && plan
                 ? fmt(s.games.dateNight.resultSummary, { plan: textOf(plan.title, locale), done: dnBothCount(st), total: plan.steps.length })
-                : fmt(s.games.resultSummary, { game: s.games.names[gameType], me: meScore, them: themScore });
+                : fmt(s.games.resultSummary, { game: gameTitle(gameType, s, locale), me: meScore, them: themScore });
             await postMessage({
               coupleId: couple.id,
               senderId: userId,
@@ -117,7 +121,7 @@ export default function GameRoomScreen() {
   }
   if (!room.state || !userId || !partner) {
     return (
-      <Screen header={<Header title={s.games.names[gameType]} />}>
+      <Screen header={<Header title={gameTitle(gameType, s, locale)} />}>
         <ErrorState message={s.states.decryptFailed} onRetry={room.reload} />
       </Screen>
     );
@@ -138,11 +142,14 @@ export default function GameRoomScreen() {
   const st = room.state;
   const props = <S extends GameState>(state: S): RoomProps<S> => ({ ...base, state, apply: apply as RoomProps<S>['apply'] });
 
+  const def = packDef(gameType);
+  const packRoom = def && st.game === def.type ? <def.Room {...props(st as PackState)} /> : null;
+
   return (
     <Screen
       header={
         <Header
-          title={s.games.names[gameType]}
+          title={gameTitle(gameType, s, locale)}
           right={<View style={[styles.dot, { backgroundColor: room.partnerHere ? colors.success : colors.textFaint }]} />}
         />
       }
@@ -175,6 +182,7 @@ export default function GameRoomScreen() {
         {st.game === 'connect4' && <Connect4Room {...props(st)} />}
         {st.game === 'draw_guess' && <DrawGuessRoom {...props(st)} />}
         {st.game === 'date_night' && <DateNightRoom {...props(st)} />}
+        {packRoom}
         {!readOnly && <Button title={s.games.finish} variant="ghost" small onPress={finish} style={styles.finish} />}
       </KeyboardAwareScrollView>
     </Screen>

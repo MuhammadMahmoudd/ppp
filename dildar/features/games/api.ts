@@ -3,7 +3,8 @@ import { broadcast } from '@/lib/realtime';
 import { notifyPartner } from '@/lib/push';
 import type { GameType, Heat, MemberRow } from '@/lib/database.types';
 import type { DieDef } from '@/features/decks/pools';
-import { initialState, type Players } from './logic';
+import { initialState, type LegacyGameType, type Players } from './logic';
+import { packDef } from './registry';
 import { sealWire } from './engine';
 
 export function playersOf(members: MemberRow[]): Players | null {
@@ -24,7 +25,8 @@ export async function startGame(o: {
 }): Promise<string> {
   const players = playersOf(o.members);
   if (!players) throw new Error('not_paired');
-  const state = initialState(o.game, players, o.me, { heat: o.heat, dice: o.dice });
+  const def = packDef(o.game);
+  const state = def ? def.initialState(players, o.me) : initialState(o.game as LegacyGameType, players, o.me, { heat: o.heat, dice: o.dice });
   const sealed = sealWire(state, 'invited', o.key);
   const { data, error } = await api
     .from('game_sessions')

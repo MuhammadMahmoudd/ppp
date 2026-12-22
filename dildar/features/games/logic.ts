@@ -5,6 +5,7 @@
  * The whole state is E2E-encrypted before it leaves the device.
  */
 import type { GameType, Heat } from '@/lib/database.types';
+import type { PackGameType, PackState } from './registry';
 import { commit, verifyCommit } from '@/lib/crypto';
 import type { Txt } from '@/features/decks/text';
 import type { DieDef, PoolCard, WyrCard } from '@/features/decks/pools';
@@ -81,14 +82,16 @@ export type KnowMeState = Common & {
   answer: string | null;
 };
 
-export type GameState = TodState | DiceState | WyrState | StripState | RoleplayState | TeaseState | KnowMeState | MoreState;
+export type GameState = TodState | DiceState | WyrState | StripState | RoleplayState | TeaseState | KnowMeState | MoreState | PackState;
+/** Games built into logic.ts (the rest come from packs, see registry.ts). */
+export type LegacyGameType = Exclude<GameType, PackGameType>;
 
 export const SPICY_GAMES: GameType[] = ['strip', 'roleplay', 'tease_timer'];
-export const GAME_ORDER: GameType[] = [
+export const GAME_ORDER: LegacyGameType[] = [
   'truth_dare', 'never_have_i', 'who_more', 'would_you_rather', 'two_truths', 'know_me', 'draw_guess',
   'tictactoe', 'connect4', 'date_night', 'dice', 'strip', 'roleplay', 'tease_timer',
 ];
-export const GAME_EMOJI: Record<GameType, string> = {
+export const GAME_EMOJI: Record<LegacyGameType, string> = {
   truth_dare: '🎭', dice: '🎲', would_you_rather: '🤔', strip: '🃏', roleplay: '🎬', tease_timer: '⏱️', know_me: '💭',
   never_have_i: '🙈', two_truths: '🕵️', who_more: '👉', tictactoe: '❌', connect4: '🔴', draw_guess: '🎨', date_night: '🌙',
 };
@@ -107,7 +110,7 @@ export function pickFresh<T extends { id: string }>(arr: T[], used: string[], rn
   return pick(fresh.length ? fresh : arr, rng);
 }
 
-export function initialState(game: GameType, players: Players, starter: string, opts: { heat?: Heat; dice?: DieDef[] } = {}): GameState {
+export function initialState(game: LegacyGameType, players: Players, starter: string, opts: { heat?: Heat; dice?: DieDef[] } = {}): GameState {
   const base: Common = { v: 1, players, scores: { [players.a]: 0, [players.b]: 0 }, round: 1, updatedAt: now() };
   switch (game) {
     case 'truth_dare':

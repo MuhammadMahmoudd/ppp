@@ -36,7 +36,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function decodeRow(row: GameSessionRow, key: Uint8Array | null): GameState | null {
   const w = tryOpenJSON<Wire | GameState>(row.state_ciphertext, row.state_nonce, key);
   if (!w) return null;
-  return 'state' in w ? w.state : w;
+  return ('state' in w ? (w as Wire).state : w) as GameState;
 }
 
 export function sealWire(state: GameState, status: GameStatus, key: Uint8Array) {

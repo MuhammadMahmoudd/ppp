@@ -10,6 +10,8 @@ import { Pressy } from '@/components/Pressy';
 import { HeatBadge } from '@/components/HeatBadge';
 import { colors, gradients, radius, space } from '@/lib/theme';
 import { fmt, num, useStrings } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings';
+import { gameEmoji, gameTitle } from '@/features/games/registry';
 import { splitDuration } from '@/lib/time';
 import { playPattern } from '@/lib/haptics';
 import { api } from '@/lib/api';
@@ -130,6 +132,7 @@ function SnapCard({ item, body }: { item: MsgItem; body: Extract<MessageBody, { 
 /** Returns a card element, or null if this type renders as a normal bubble. */
 export const SpecialCard = memo(function SpecialCard(p: CardProps) {
   const s = useStrings();
+  const { locale } = useSettings();
   const { body, item } = p;
   switch (body.t) {
     case 'game_result':
@@ -137,9 +140,9 @@ export const SpecialCard = memo(function SpecialCard(p: CardProps) {
         <Pressy disabled={!body.sessionId} onPress={() => body.sessionId && router.push(`/games/${body.sessionId}` as never)} scaleTo={0.97}>
           <Shell gradient={['#2A1430', '#14090F']}>
             <View style={styles.row}>
-              <Txt style={styles.emoji}>{GAME_EMOJI[body.game] ?? '🎮'}</Txt>
+              <Txt style={styles.emoji}>{gameEmoji(body.game, GAME_EMOJI)}</Txt>
               <View style={styles.flex}>
-                <Txt variant="tiny" muted>{s.chat.cards.gameResult} · {s.chat.cards.gameNames[body.game]}</Txt>
+                <Txt variant="tiny" muted>{s.chat.cards.gameResult} · {gameTitle(body.game, { games: { names: s.chat.cards.gameNames, descs: {} } }, locale)}</Txt>
                 <Txt>{body.summary}</Txt>
               </View>
             </View>

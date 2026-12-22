@@ -67,7 +67,12 @@ export type Heat = 1 | 2 | 3 | 4;
 export type CardRow = { id: uuid; deck_id: uuid; couple_id: uuid; owner_id: uuid; heat: Heat; category: string; text_ciphertext: string; nonce: string; is_shared: boolean; created_at: ts };
 export type GameType =
   | 'truth_dare' | 'dice' | 'would_you_rather' | 'strip' | 'roleplay' | 'tease_timer' | 'know_me'
-  | 'never_have_i' | 'two_truths' | 'who_more' | 'tictactoe' | 'connect4' | 'draw_guess' | 'date_night';
+  | 'never_have_i' | 'two_truths' | 'who_more' | 'tictactoe' | 'connect4' | 'draw_guess' | 'date_night'
+  // game packs (features/games/packs/*)
+  | 'battleship' | 'dots_boxes' | 'gomoku' | 'memory_match' | 'snakes_ladders'
+  | 'compat_quiz' | 'finish_sentence' | 'story_builder' | 'photo_hunt'
+  | 'rps' | 'math_race' | 'typing_race' | 'reaction_race' | 'game_2048' | 'sudoku'
+  | 'air_hockey' | 'flick_soccer';
 export type GameStatus = 'invited' | 'active' | 'finished' | 'cancelled';
 export type GameSessionRow = {
   id: uuid; couple_id: uuid; game_type: GameType; state_ciphertext: string | null; state_nonce: string | null;

@@ -18,12 +18,15 @@ import { onBroadcast, subscribeTable } from '@/lib/realtime';
 import { haptic } from '@/lib/haptics';
 import type { GameSessionRow, GameType } from '@/lib/database.types';
 import { GAME_EMOJI, GAME_ORDER } from './logic';
+import { gameEmoji, gameTitle, PACK_GAME_TYPES } from './registry';
+import { useSettings } from '@/lib/settings';
 
 type Invite = { id: string; game: GameType };
-const GAME_TYPES: GameType[] = GAME_ORDER;
+const GAME_TYPES: GameType[] = [...GAME_ORDER, ...PACK_GAME_TYPES];
 
 export function GameInviteBanner() {
   const s = useStrings();
+  const { locale } = useSettings();
   const insets = useSafeAreaInsets();
   const { couple, userId, partner } = useSession();
   const coupleId = couple?.id ?? null;
@@ -64,10 +67,10 @@ export function GameInviteBanner() {
     <Animated.View entering={SlideInUp.springify()} exiting={SlideOutUp} style={[styles.wrap, { top: insets.top + 60 }]}>
       <Glass style={styles.card} intensity={60}>
         <View style={styles.row}>
-          <Txt style={styles.emoji}>{GAME_EMOJI[invite.game]}</Txt>
+          <Txt style={styles.emoji}>{gameEmoji(invite.game, GAME_EMOJI)}</Txt>
           <View style={styles.flex}>
             <Txt variant="heading">{fmt(s.games.invite.title, { name: partner?.display_name || s.common.partner })}</Txt>
-            <Txt variant="small" muted>{s.games.names[invite.game]}</Txt>
+            <Txt variant="small" muted>{gameTitle(invite.game, s, locale)}</Txt>
           </View>
         </View>
         <View style={styles.row}>

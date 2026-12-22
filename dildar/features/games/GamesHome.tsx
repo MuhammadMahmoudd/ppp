@@ -18,12 +18,15 @@ import { useChromeInsets } from '@/features/home/chrome';
 import { useDecks } from '@/features/decks/useDecks';
 import { diceDefs } from '@/features/decks/pools';
 import { GAME_EMOJI, GAME_ORDER, SPICY_GAMES } from './logic';
+import { gameBlurb, gameEmoji, gameTitle, PACK_DEFS } from './registry';
+import { useSettings } from '@/lib/settings';
 import { startGame } from './api';
 import { fetchDares, isOpen } from './dares';
 import { useGameSessions } from './useSessions';
 
 export function GamesHome({ active }: { active: boolean }) {
   const s = useStrings();
+  const { locale } = useSettings();
   const { top, bottom } = useChromeInsets();
   const { couple, userId, members, sharedKey, spicyActive } = useSession();
   const { items, loading, error, reload } = useGameSessions();
@@ -78,9 +81,9 @@ export function GamesHome({ active }: { active: boolean }) {
           {open.map((g) => (
             <Pressy key={g.id} onPress={() => router.push(`/games/${g.id}` as never)}>
               <Glass style={styles.sessionRow}>
-                <Txt style={styles.emojiSm}>{GAME_EMOJI[g.game_type]}</Txt>
+                <Txt style={styles.emojiSm}>{gameEmoji(g.game_type, GAME_EMOJI)}</Txt>
                 <View style={styles.flex}>
-                  <Txt>{s.games.names[g.game_type]}</Txt>
+                  <Txt>{gameTitle(g.game_type, s, locale)}</Txt>
                   <Txt variant="tiny" muted>{`${statusLabel(g.status)} · ${relativeTime(new Date(g.updated_at), s)}`}</Txt>
                 </View>
                 <Txt variant="small" color={colors.rose}>{s.games.resume}</Txt>
@@ -93,17 +96,17 @@ export function GamesHome({ active }: { active: boolean }) {
       <Txt variant="heading">{s.games.start}</Txt>
       {startError ? <Txt color={colors.danger} variant="small">{startError}</Txt> : null}
       <View style={styles.grid}>
-        {GAME_ORDER.map((g, i) => {
-          const spicy = SPICY_GAMES.includes(g);
+        {[...GAME_ORDER, ...PACK_DEFS.map((d) => d.type)].map((g, i) => {
+          const spicy = SPICY_GAMES.includes(g) || !!PACK_DEFS.find((d) => d.type === g)?.spicy;
           if (spicy && !spicyActive) return null;
           return (
             <Animated.View key={g} entering={FadeInDown.delay(i * 40).springify()} style={styles.cell}>
-              <Pressy onPress={() => start(g)} disabled={!!starting} accessibilityLabel={s.games.names[g]}>
+              <Pressy onPress={() => start(g)} disabled={!!starting} accessibilityLabel={gameTitle(g, s, locale)}>
                 <View style={styles.card}>
                   <LinearGradient colors={spicy ? gradients.fire : ['rgba(255,138,101,0.18)', 'rgba(255,77,109,0.06)']} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
-                  <Txt style={styles.emoji}>{GAME_EMOJI[g]}</Txt>
-                  <Txt variant="heading" numberOfLines={2}>{s.games.names[g]}</Txt>
-                  <Txt variant="tiny" muted numberOfLines={3}>{s.games.descs[g]}</Txt>
+                  <Txt style={styles.emoji}>{gameEmoji(g, GAME_EMOJI)}</Txt>
+                  <Txt variant="heading" numberOfLines={2}>{gameTitle(g, s, locale)}</Txt>
+                  <Txt variant="tiny" muted numberOfLines={3}>{gameBlurb(g, s, locale)}</Txt>
                   {spicy ? <Txt variant="tiny" color={colors.text}>🔥 {s.games.spicyOnly}</Txt> : null}
                   {starting === g ? <Txt variant="tiny" color={colors.rose}>{s.games.starting}</Txt> : null}
                 </View>
@@ -143,8 +146,8 @@ export function GamesHome({ active }: { active: boolean }) {
           recent.map((g) => (
             <Pressy key={g.id} onPress={() => router.push(`/games/${g.id}` as never)}>
               <View style={styles.recentRow}>
-                <Txt>{GAME_EMOJI[g.game_type]}</Txt>
-                <Txt style={styles.flex}>{s.games.names[g.game_type]}</Txt>
+                <Txt>{gameEmoji(g.game_type, GAME_EMOJI)}</Txt>
+                <Txt style={styles.flex}>{gameTitle(g.game_type, s, locale)}</Txt>
                 <Txt variant="tiny" muted>{relativeTime(new Date(g.updated_at), s)}</Txt>
               </View>
             </Pressy>

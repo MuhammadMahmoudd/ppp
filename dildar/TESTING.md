@@ -4,8 +4,9 @@ Automated checks (run before every deploy):
 
 ```bash
 npm run test:all    # typecheck app + server · 96 unit tests · 16 backend tests on the real Workers runtime
-npm run test:e2e    # two browsers on `wrangler dev`: sign-up, keys, pairing, profiles,
-                    # chat both ways + seen, game invite + synced cards, view-once snap
+npm run test:e2e    # two browsers on `wrangler dev`: sign-in, keys, pairing, chat both ways + seen,
+                    # game invite + synced cards, view-once snap + save to vault, all 17 new games open,
+                    # Gomoku moves sync, Rock-Paper-Scissors secret picks reveal, birthday gift
 ```
 
 Items marked *(iPhone app)* only apply to the native build. The website

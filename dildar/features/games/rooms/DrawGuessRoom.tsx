@@ -6,7 +6,8 @@
  * phone judges them (automatic spelling-tolerant match, or tap "correct").
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Svg, { Path } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
@@ -54,7 +55,7 @@ function Canvas({ size, strokes, live }: { size: number; strokes: Stroke[]; live
 export function DrawGuessRoom({ sessionId, state, apply, me, partnerName, locale, readOnly }: RoomProps<DrawState>) {
   const s = useStrings();
   const { sharedKey } = useSession();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useFrame();
   // leave room for the header, scoreboard, word and tools so the drawer can always reach them
   const size = Math.max(220, Math.min(width - space.lg * 2, 380, height - 460));
   const iAmDrawer = state.drawer === me;

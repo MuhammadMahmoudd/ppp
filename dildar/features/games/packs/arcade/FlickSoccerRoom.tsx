@@ -8,7 +8,8 @@
  * is streamed per frame.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
@@ -110,7 +111,7 @@ export function FlickSoccerRoom(props: RoomProps<PackState>) {
   const t = usePackText(TEXT);
   const presence = usePresence();
   const partnerHere = presence.partnerOnline && presence.partnerScreen === `game:${sessionId}`;
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   const pw = Math.max(240, Math.min(width - space.lg * 2, 380));
   const ph = pw * 0.8;
   const gx = pw * 0.12;

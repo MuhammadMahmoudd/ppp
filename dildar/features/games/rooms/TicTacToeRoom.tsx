@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Pressy } from '@/components/Pressy';
@@ -14,7 +15,7 @@ import type { RoomProps } from './types';
 /** Player a plays ❌ (rose), player b plays ⭕ (ice). */
 export function TicTacToeRoom({ state, apply, me, partnerName, readOnly }: RoomProps<TttState>) {
   const s = useStrings();
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   const size = Math.min(width - space.lg * 2, 360);
   const cell = (size - space.sm * 2) / 3;
   const myTurn = state.turn === me && !state.winner;

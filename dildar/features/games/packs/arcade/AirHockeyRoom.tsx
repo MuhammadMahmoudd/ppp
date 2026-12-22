@@ -12,7 +12,8 @@
  * Puck positions are not secret, so they use the plain fast channel (no per-frame crypto).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
@@ -72,7 +73,7 @@ export function AirHockeyRoom(props: RoomProps<PackState>) {
   const partnerHere = presence.partnerOnline && presence.partnerScreen === `game:${sessionId}`;
   const iAmHost = state.host === me;
   const side = iAmHost ? 'host' : 'guest';
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useFrame();
   const tw = Math.max(200, Math.min(width - space.lg * 2, (height - 300) / (H / W), 420));
   const th = tw * (H / W);
   const scale = tw / W;

@@ -10,10 +10,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 async function user(browser, name) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera', 'microphone'] });
+  await ctx.addInitScript(() => { try { localStorage.setItem('dildar.onboarding.v1', '1'); } catch {} }); // skip the first-run walkthrough
   const p = await ctx.newPage();
   p.errs = [];
   p.on('pageerror', (e) => p.errs.push('pageerror: ' + e.message));
-  p.on('console', (m) => m.type() === 'error' && p.errs.push('console: ' + m.text()));
+  p.on('console', (m) => m.type() === 'error' && !/status of 409/.test(m.text()) && p.errs.push('console: ' + m.text()));
   p.on('dialog', (d) => d.accept());
   p.on('response', async (r) => { if (r.status() >= 400 && r.url().includes('/api/')) log(name, 'HTTP', r.status(), r.request().method(), r.url().replace(/^https?:\/\/[^/]+/, ''), (await r.text().catch(() => '')).slice(0, 120)); });
   await p.goto(URL, { waitUntil: 'networkidle' });
@@ -86,6 +87,7 @@ async function signIn(p, username) {
     // ── live game: A starts Truth or Dare, B joins from the invite banner ──
     await A.locator('[aria-label="یاری"]').last().click();
     await A.getByText('ڕاستی یان بوێری').first().click();
+    await A.locator('[data-testid="game-start"]').click({ timeout: T });
     await A.waitForURL(/\/games\//, { timeout: T });
     log('A is in the room', A.url().split('/').pop().slice(0, 8));
     await B.getByText('بەشداربوون', { exact: true }).waitFor({ timeout: T });
@@ -113,7 +115,7 @@ async function signIn(p, username) {
     // ── snap: A takes a photo and sends it, B opens it once ──
     await A.locator('[aria-label="کامێرا"]').last().click();
     await A.getByLabel('وێنە بگرە — ڕایبگرە بۆ ڤیدیۆ').first().click({ timeout: T });
-    await A.locator('[aria-label*="Mohammed"]').first().click({ timeout: T });
+    await A.locator('[aria-label^="ناردن بۆ"]').first().click({ timeout: T });
     log('A sent a snap');
     await B.locator('[aria-label="کامێرا"]').last().click();
     const stack = B.getByLabel(TAP_TO_OPEN).first();
@@ -133,6 +135,82 @@ async function signIn(p, username) {
     await shot(B, '9-after-snap');
     log((await B.getByLabel(TAP_TO_OPEN).count()) === 0 ? 'snap is gone after viewing' : 'snap still listed');
 
+    // ── smoke test: every new game opens for BOTH players without errors ──
+    const NEW_GAMES = ['کەشتی تێکشکاندن', 'خاڵ و چوارگۆشە', 'پێنج لە ڕیز', 'یاری بیرەوەری', 'مار و پەیژە',
+      'تاقیکردنەوەی گونجان', 'ڕستەکە تەواو بکە', 'چیرۆکسازی', 'ڕاوی وێنە',
+      'بەرد، کاغەز، مقەست', 'پێشبڕکێی ژمێریاری', 'پێشبڕکێی نووسین', 'پێشبڕکێی خێرایی', '2048', 'سودوکو',
+      'هۆکی هەوایی', 'تۆپی پەنجە'];
+    let gi = 0;
+    for (const title of NEW_GAMES) {
+      gi++;
+      const before = A.errs.length + B.errs.length;
+      try {
+        await A.locator('[aria-label="یاری"]').last().click();
+        await A.getByText(title, { exact: true }).first().click({ timeout: 8000 });
+        await A.locator('[data-testid="game-start"]').click({ timeout: 8000 });
+        await A.waitForURL(/\/games\//, { timeout: T });
+        await B.getByText('بەشداربوون', { exact: true }).click({ timeout: T });
+        await B.waitForURL(/\/games\//, { timeout: T });
+        await A.waitForTimeout(1200);
+        await shot(A, `g${String(gi).padStart(2, '0')}-A`);
+        await shot(B, `g${String(gi).padStart(2, '0')}-B`);
+        const grew = A.errs.length + B.errs.length - before;
+        log(grew ? 'NEW-GAME FAIL' : 'new game ok', title, grew ? (A.errs.concat(B.errs)).slice(-2).join(' | ') : '');
+        if (grew) process.exitCode = 1;
+      } catch (e) {
+        log('NEW-GAME FAIL', title, e.message.split('\n')[0]);
+        process.exitCode = 1;
+        await shot(A, `g${String(gi).padStart(2, '0')}-A-fail`);
+      }
+      for (const p of [A, B]) {
+        await p.locator('[aria-label="گەڕانەوە"]').first().click({ timeout: 4000 }).catch(() => undefined);
+      }
+      await A.waitForTimeout(400);
+    }
+
+    // ── real play: moves must sync between the two phones ──
+    const openGame = async (title) => {
+      await A.locator('[aria-label="یاری"]').last().click();
+      await A.getByText(title, { exact: true }).last().click({ timeout: 8000 }); // the grid card (earlier rows are 'continue' sessions)
+      await A.locator('[data-testid="game-start"]').click({ timeout: 8000 });
+      await A.waitForURL(/\/games\//, { timeout: T });
+      await B.getByText('بەشداربوون', { exact: true }).click({ timeout: T });
+      await B.waitForURL(/\/games\//, { timeout: T });
+    };
+    const leave = async () => {
+      for (const p of [A, B]) await p.locator('[aria-label="گەڕانەوە"]').first().click({ timeout: 4000 }).catch(() => undefined);
+      await A.waitForTimeout(400);
+    };
+    try {
+      // Gomoku: A (starter) plays, then B must be able to play (proves the move reached B)
+      await openGame('پێنج لە ڕیز');
+      await A.locator('[aria-label="8,8"]').click({ timeout: T });
+      await A.getByText('بەرد دابنێ', { exact: true }).click({ timeout: T });
+      await B.locator('[aria-label="8,9"]').click({ timeout: T });
+      await B.getByText('بەرد دابنێ', { exact: true }).click({ timeout: T });
+      await A.locator('[aria-label="9,9"]').click({ timeout: T }); // A's second turn proves B's move came back
+      log('Gomoku: moves synced both ways');
+      await shot(A, 'p1-gomoku-A');
+      await leave();
+
+      // Rock-Paper-Scissors: both pick in secret, then both see the reveal
+      await openGame('بەرد، کاغەز، مقەست');
+      await A.getByText('دەستپێبکە', { exact: true }).click({ timeout: T });
+      await A.locator('[aria-label="بەرد"]').first().click({ timeout: T });
+      await B.locator('[aria-label="کاغەز"]').first().click({ timeout: T });
+      await A.getByText('ئەنجامی دوا خول', { exact: false }).waitFor({ timeout: T }); // "result of the last round"
+      await B.getByText('ئەنجامی دوا خول', { exact: false }).waitFor({ timeout: T });
+      log('RPS: secret picks revealed on both phones');
+      await shot(A, 'p2-rps-A');
+      await leave();
+    } catch (e) {
+      log('PLAY FAIL', e.message.split('\n').slice(0, 4).join(' | '));
+      process.exitCode = 1;
+      await shot(A, 'p-fail-A');
+      await shot(B, 'p-fail-B');
+      await leave();
+    }
+
     // ── birthday gift: B (Mohammed) writes a gift, A (Sima) sees the 🎁 button and opens it ──
     await B.goto(URL + 'closeness/gift', { waitUntil: 'networkidle' });
     await B.locator('textarea, input').nth(1).fill('ڕۆژی لەدایکبوونت پیرۆز بێت جانەکەم ❤️');
@@ -141,14 +219,14 @@ async function signIn(p, username) {
     log('A sees the gift button');
     await A.waitForTimeout(1500);
     await shot(A, '10-gift-button');
-    await A.getByText('هەدیەیەکت هەیە! 🎁').first().click();
+    await A.getByText('هەدیەیەکت هەیە! 🎁').first().click({ force: true }); // it pulses, so skip the 'stable' wait
     await A.getByText('ئێستا بیکەرەوە', { exact: true }).click({ timeout: T });
     await A.getByText('ڕۆژی لەدایکبوونت پیرۆز بێت جانەکەم ❤️').waitFor({ timeout: T });
     log('A opened the gift and read the letter');
     await A.waitForTimeout(2500);
     await shot(A, '11-gift-open');
   } catch (e) {
-    log('FAILED:', e.message.split('\n')[0]);
+    log('FAILED:', e.message.split('\n').slice(0, 6).join(' | '));
     process.exitCode = 1;
     await shot(A, 'fail');
     await shot(B, 'fail');

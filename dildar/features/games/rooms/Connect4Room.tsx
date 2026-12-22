@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Pressy } from '@/components/Pressy';
@@ -14,7 +15,7 @@ import type { RoomProps } from './types';
 /** Player a = rose discs, player b = gold discs. Tap a column to drop. */
 export function Connect4Room({ state, apply, me, partnerName, readOnly }: RoomProps<C4State>) {
   const s = useStrings();
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   const gap = 5;
   const size = Math.min(width - space.lg * 2, 380);
   const cell = (size - gap * (C4_COLS + 1)) / C4_COLS;

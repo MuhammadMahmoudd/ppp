@@ -7,7 +7,8 @@
  * 'touch' message / miss_you_events row instead.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { Txt } from '@/components/Txt';
 import { Glass } from '@/components/Glass';
@@ -26,7 +27,7 @@ const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v
 
 export function IncomingOverlay() {
   const s = useStrings();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useFrame();
   const { couple, userId, partner, sharedKey } = useSession();
   const [ripples, setRipples] = useState<RippleSpec[]>([]);
   const [bursts, setBursts] = useState<number[]>([]);

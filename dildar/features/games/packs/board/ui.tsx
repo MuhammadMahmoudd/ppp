@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Txt } from '@/components/Txt';
@@ -27,7 +28,7 @@ export function useBoardText() {
 
 /** Available width for a board: screen minus the room padding, capped for desktop. */
 export function useBoardWidth(max = 420): number {
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   return Math.max(240, Math.min(width - space.lg * 2, max));
 }
 

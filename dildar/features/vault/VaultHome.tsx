@@ -1,6 +1,7 @@
 /** Vault (گەنجینە): encrypted photos/videos/voice notes we both chose to keep. */
 import React, { useMemo, useState } from 'react';
-import { ActionSheetIOS, Alert, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActionSheetIOS, Alert, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +30,7 @@ const COLS = 3;
 export function VaultHome() {
   const s = useStrings();
   const { couple, userId, sharedKey } = useSession();
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   const { items, albums, requests, error, reload } = useVault(couple?.id ?? null, sharedKey);
   const [album, setAlbum] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

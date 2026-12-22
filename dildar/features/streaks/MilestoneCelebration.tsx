@@ -1,6 +1,7 @@
 /** Full-screen burst + success haptics when the streak hits 7/30/50/100/200/365. */
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { Txt } from '@/components/Txt';
 import { colors } from '@/lib/theme';
@@ -11,7 +12,7 @@ import { haptic } from '@/lib/haptics';
 import { useReducedMotion } from '@/lib/settings';
 
 function Spark({ i, total }: { i: number; total: number }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useFrame();
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = withDelay(i * 25, withTiming(1, { duration: 1400 }));

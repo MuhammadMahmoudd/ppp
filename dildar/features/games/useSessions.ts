@@ -18,7 +18,7 @@ export function useGameSessions() {
       .from('game_sessions')
       .select('id, game_type, status, created_by, created_at, updated_at')
       .order('updated_at', { ascending: false })
-      .limit(20);
+      .limit(40);
     setError(!!e);
     if (data) setItems(data);
     setLoading(false);

@@ -36,11 +36,21 @@ export function SkeletonList({ rows = 6 }: { rows?: number }) {
   );
 }
 
+/** Emoji sitting on a soft rose glow. */
+function Illustration({ emoji }: { emoji: string }) {
+  return (
+    <View style={styles.illo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.halo} />
+      <Txt style={styles.emoji}>{emoji}</Txt>
+    </View>
+  );
+}
+
 export function EmptyState({ emoji = '🌙', title, body, action }: { emoji?: string; title?: string; body?: string; action?: { label: string; onPress: () => void } }) {
   const s = useStrings();
   return (
     <View style={styles.center}>
-      <Txt style={styles.emoji}>{emoji}</Txt>
+      <Illustration emoji={emoji} />
       <Txt variant="heading" center>{title ?? s.states.emptyTitle}</Txt>
       {body ? <Txt muted center>{body}</Txt> : null}
       {action ? <Button title={action.label} onPress={action.onPress} variant="glass" small /> : null}
@@ -50,33 +60,39 @@ export function EmptyState({ emoji = '🌙', title, body, action }: { emoji?: st
 
 export function ErrorState({ onRetry, message }: { onRetry?: () => void; message?: string }) {
   const s = useStrings();
+  const online = useOnline();
   return (
-    <View style={styles.center}>
-      <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-      <Txt variant="heading" center>{s.states.errorTitle}</Txt>
-      <Txt muted center>{message ?? s.states.errorBody}</Txt>
+    <View style={styles.center} accessibilityRole="alert">
+      <Illustration emoji={online ? '🥀' : '📡'} />
+      <Txt variant="heading" center>{online ? s.states.errorTitle : s.polish.offlineTitle}</Txt>
+      <Txt muted center>{message ?? (online ? s.states.errorBody : s.polish.offlineBody)}</Txt>
       {onRetry ? <Button title={s.common.retry} onPress={onRetry} variant="glass" small /> : null}
     </View>
   );
 }
 
+/** Pill under the top edge while the connection is down. */
 export function OfflineBanner() {
   const online = useOnline();
   const s = useStrings();
+  const reduce = useReducedMotion();
   if (online) return null;
   return (
-    <Animated.View entering={FadeInDown} exiting={FadeOutUp} style={styles.offline}>
-      <Ionicons name="wifi-outline" size={14} color={colors.bg} />
-      <Txt variant="tiny" color={colors.bg}>{s.states.offline}</Txt>
+    <Animated.View entering={reduce ? undefined : FadeInDown} exiting={reduce ? undefined : FadeOutUp} style={styles.offline} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Ionicons name="cloud-offline-outline" size={15} color={colors.bg} />
+      <Txt variant="tiny" color={colors.bg} style={styles.offlineText}>{s.states.offline}</Txt>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xxl },
-  emoji: { fontSize: 48, lineHeight: 60 },
+  illo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
+  halo: { position: 'absolute', width: 112, height: 112, borderRadius: 56, backgroundColor: colors.glow, opacity: 0.35, borderWidth: 1, borderColor: colors.border },
+  emoji: { fontSize: 52, lineHeight: 66, textAlign: 'center' },
+  offlineText: { flexShrink: 1 },
   offline: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs,
-    backgroundColor: colors.warning, paddingVertical: 4, marginHorizontal: space.lg, borderRadius: radius.pill,
+    backgroundColor: colors.warning, paddingVertical: 6, paddingHorizontal: space.md, marginHorizontal: space.lg, borderRadius: radius.pill,
   },
 });

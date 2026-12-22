@@ -4,21 +4,22 @@
  */
 import * as Haptics from 'expo-haptics';
 import { settingsStore } from './settings';
+import { sound } from './sounds';
 
 const enabled = () => settingsStore.get().haptics;
 const safe = (p: Promise<void>) => p.catch(() => undefined);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export const haptic = {
-  tap: () => enabled() && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
-  select: () => enabled() && safe(Haptics.selectionAsync()),
-  send: () => enabled() && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
+  tap: () => (sound.tap(), enabled()) && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  select: () => (sound.tap(), enabled()) && safe(Haptics.selectionAsync()),
+  send: () => (sound.send(), enabled()) && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
   heavy: () => enabled() && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
   rigid: () => enabled() && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid)),
   soft: () => enabled() && safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)),
-  success: () => enabled() && safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  success: () => (sound.success(), enabled()) && safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   warning: () => enabled() && safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
-  error: () => enabled() && safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+  error: () => (sound.error(), enabled()) && safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };
 
 export type TouchPattern = 'heartbeat' | 'slow' | 'tease' | 'long' | 'tap';

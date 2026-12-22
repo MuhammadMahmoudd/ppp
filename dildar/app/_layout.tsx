@@ -25,6 +25,10 @@ import { NotConfigured } from '@/features/home/NotConfigured';
 import { TonightGlow } from '@/features/spicy/TonightGlow';
 import { IncomingOverlay } from '@/features/closeness/IncomingOverlay';
 import { GameInviteBanner } from '@/features/games/GameInviteBanner';
+import { AppFrame } from '@/components/AppFrame';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { OnboardingHost } from '@/features/onboarding/Walkthrough';
+import { bindAudioUnlock } from '@/lib/sounds';
 import { ScreenshotWatch } from '@/features/security/ScreenshotWatch';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -72,7 +76,7 @@ function Shell() {
     <AppLockGate enabled={stage === 'ready'} skipInitialLock={didSetup.current}>
       <StageRouter />
       {stage === 'ready' && <AppServices />}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade', animationDuration: 220 }}>
         <Stack.Screen name="(main)" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="setup" />
@@ -84,10 +88,20 @@ function Shell() {
           <TonightGlow />
           <GameInviteBanner />
           <ScreenshotWatch />
+          <OnboardingHost />
         </>
       )}
     </AppLockGate>
   );
+}
+
+/** Fades out the pure-CSS heart splash from public/index.html (web only). */
+function hideBootSplash() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const el = document.getElementById('boot');
+  if (!el) return;
+  el.classList.add('boot-done');
+  setTimeout(() => el.remove(), 400);
 }
 
 export default function RootLayout() {
@@ -95,6 +109,7 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    bindAudioUnlock();
     loadSettings().then((s) => {
       if (applyDirection(s.locale)) {
         // RTL/LTR switch only takes effect after a reload.
@@ -109,17 +124,26 @@ export default function RootLayout() {
     });
   }, []);
 
-  if (!fontsLoaded || !ready) return null;
+  const booted = fontsLoaded && ready;
+  useEffect(() => {
+    if (booted) hideBootSplash();
+  }, [booted]);
+
+  if (!booted) return null;
   return (
     <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
-        <KeyboardProvider statusBarTranslucent>
-          <StatusBar style="light" />
-          <SessionProvider>
-            <Shell />
-          </SessionProvider>
-        </KeyboardProvider>
-      </SafeAreaProvider>
+      <AppFrame>
+        <ErrorBoundary>
+          <SafeAreaProvider>
+            <KeyboardProvider statusBarTranslucent>
+              <StatusBar style="light" />
+              <SessionProvider>
+                <Shell />
+              </SessionProvider>
+            </KeyboardProvider>
+          </SafeAreaProvider>
+        </ErrorBoundary>
+      </AppFrame>
     </GestureHandlerRootView>
   );
 }

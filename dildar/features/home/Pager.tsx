@@ -5,7 +5,8 @@
  * usePager().gesture, and editors can disable swiping entirely.
  */
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { I18nManager, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { I18nManager, Platform, StyleSheet, View } from 'react-native';
+import { useFrame } from '@/components/AppFrame';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 type PanGesture = ReturnType<typeof Gesture.Pan>;
@@ -34,7 +35,7 @@ export function usePager(): PagerCtx {
 
 /** `children` render inside the pager context (top bar, bottom nav) but outside the swipe area. */
 export function Pager({ render, initial = 'camera', children }: { render: (p: PageName, active: boolean) => React.ReactNode; initial?: PageName; children?: React.ReactNode }) {
-  const { width } = useWindowDimensions();
+  const { width } = useFrame(); // column width on desktop web, window width on phones
   const dir = I18nManager.isRTL ? -1 : 1;
   const [index, setIndex] = useState(PAGES.indexOf(initial));
   const [swipe, setSwipe] = useState(true);

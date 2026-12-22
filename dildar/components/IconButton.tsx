@@ -11,7 +11,7 @@ export function IconButton({ name, onPress, onLongPress, size = 22, color = colo
   name: IconName; onPress?: () => void; onLongPress?: () => void; size?: number; color?: string; label: string; badge?: number; style?: StyleProp<ViewStyle>; glass?: boolean; /** mirror the icon in RTL (arrows) */ flipRTL?: boolean;
 }) {
   return (
-    <Pressy onPress={onPress} onLongPress={onLongPress} accessibilityLabel={label} hitSlop={8} style={[styles.btn, glass && styles.glass, style]}>
+    <Pressy onPress={onPress} onLongPress={onLongPress} accessibilityLabel={label} hitSlop={6} style={[styles.btn, glass && styles.glass, style]}>
       <Ionicons name={name} size={size} color={color} style={flipRTL && I18nManager.isRTL ? styles.flip : undefined} />
       {badge ? (
         <View style={styles.badge}><Txt variant="tiny" color={colors.text}>{badge > 9 ? '9+' : String(badge)}</Txt></View>
@@ -21,7 +21,7 @@ export function IconButton({ name, onPress, onLongPress, size = 22, color = colo
 }
 
 const styles = StyleSheet.create({
-  btn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   glass: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   flip: { transform: [{ scaleX: -1 }] },
   badge: { position: 'absolute', top: -2, end: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },

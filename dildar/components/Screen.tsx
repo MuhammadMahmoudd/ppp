@@ -1,9 +1,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, gradients, space } from '@/lib/theme';
 import { OfflineBanner } from './States';
+import { useReducedMotion } from '@/lib/settings';
 
 type Props = {
   children: React.ReactNode;
@@ -16,8 +18,9 @@ type Props = {
 };
 
 export function Screen({ children, scroll, edges = ['top', 'bottom'], style, contentStyle, header, showOffline = true }: Props) {
+  const reduce = useReducedMotion();
   return (
-    <View style={[styles.root, style]}>
+    <Animated.View entering={reduce ? undefined : FadeIn.duration(220)} style={[styles.root, style]}>
       <LinearGradient colors={gradients.night} style={StyleSheet.absoluteFill} />
       <SafeAreaView edges={edges} style={styles.flex}>
         {header}
@@ -28,6 +31,7 @@ export function Screen({ children, scroll, edges = ['top', 'bottom'], style, con
             contentContainerStyle={[styles.content, contentStyle]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
           >
             {children}
           </ScrollView>
@@ -35,7 +39,7 @@ export function Screen({ children, scroll, edges = ['top', 'bottom'], style, con
           <View style={[styles.flex, contentStyle]}>{children}</View>
         )}
       </SafeAreaView>
-    </View>
+    </Animated.View>
   );
 }
 

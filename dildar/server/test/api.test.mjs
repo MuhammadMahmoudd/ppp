@@ -228,6 +228,9 @@ test('decks secret until shared; level 4 hidden while spicy off; games', async (
   await rpc(U.bahar.token, 'set_spicy', { enabled: true });
   // new game types from migration 0002 are accepted, unknown ones are not
   assert.equal((await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'tictactoe' }] })).status, 200);
+  for (const t of ['battleship', 'dots_boxes', 'gomoku', 'memory_match', 'snakes_ladders', 'compat_quiz', 'finish_sentence', 'story_builder', 'photo_hunt', 'rps', 'math_race', 'typing_race', 'reaction_race', 'game_2048', 'sudoku', 'air_hockey', 'flick_soccer']) {
+    assert.equal((await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: t }] })).status, 200, t);
+  }
   assert.equal(errCode(await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'poker' }] })), 'invalid');
   const g = (await rest(U.ari.token, 'game_sessions', { op: 'insert', rows: [{ couple_id: coupleId, game_type: 'truth_dare' }], returning: true })).data[0];
   assert.equal((await rpc(U.bahar.token, 'game_apply', { p_id: g.id, p_expected_version: 0, p_state_ciphertext: 'ct', p_state_nonce: 'n', p_status: 'active' })).data.version, 1);

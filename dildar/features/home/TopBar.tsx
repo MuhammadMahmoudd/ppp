@@ -27,10 +27,10 @@ export function TopBar() {
       <LinearGradient colors={['rgba(11,7,9,0.85)', 'rgba(11,7,9,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.row} pointerEvents="box-none">
         <View style={styles.side}>
-          <Pressy onPress={() => router.push('/settings')} accessibilityLabel={s.nav.settings}>
+          <Pressy onPress={() => router.push('/settings')} accessibilityLabel={s.nav.settings} hitSlop={4}>
             <Avatar profile={me} size={38} />
           </Pressy>
-          <View>
+          <View accessible accessibilityLabel={`${partner?.display_name ?? s.common.partner}: ${partnerOnline ? s.polish.online : s.polish.offline}`}>
             <Avatar profile={partner} size={30} />
             <View style={[styles.dot, { backgroundColor: partnerOnline ? colors.success : colors.textFaint }]} />
           </View>
@@ -59,8 +59,8 @@ export function TopBar() {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', top: 0, start: 0, end: 0, zIndex: 50 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, justifyContent: 'space-between' },
-  side: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  side: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 },
   end: { justifyContent: 'flex-end' },
-  logo: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', bottom: 0, end: 0, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.bg },
 });

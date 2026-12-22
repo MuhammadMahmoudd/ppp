@@ -12,6 +12,7 @@ export type Settings = {
   locale: Locale;
   kurdishNumerals: boolean;
   haptics: boolean;
+  sounds: boolean;
   reduceMotion: boolean;
   faceIdOnOpen: boolean;
   autoLock: boolean;
@@ -19,10 +20,11 @@ export type Settings = {
   chatDisappearDefault: 'off' | 'view' | '24h';
 };
 
-const DEFAULTS: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   locale: 'ckb',
   kurdishNumerals: false,
   haptics: true,
+  sounds: true,
   reduceMotion: false,
   faceIdOnOpen: true,
   autoLock: true,
@@ -31,13 +33,13 @@ const DEFAULTS: Settings = {
 };
 
 const KEY = 'dildar.settings.v1';
-export const settingsStore = createStore<Settings>(DEFAULTS);
+export const settingsStore = createStore<Settings>(DEFAULT_SETTINGS);
 let systemReduceMotion = false;
 
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw) settingsStore.set({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) });
+    if (raw) settingsStore.set({ ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) });
   } catch {
     // keep defaults
   }

@@ -12,7 +12,7 @@ export function Header({ title, right, onBack }: { title: string; right?: React.
   return (
     <View style={styles.row}>
       <IconButton name="chevron-back" label={s.common.back} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} flipRTL />
-      <Txt variant="heading" style={styles.title} numberOfLines={1}>{title}</Txt>
+      <Txt variant="heading" style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Txt>
       <View style={styles.side}>{right}</View>
     </View>
   );
@@ -21,5 +21,5 @@ export function Header({ title, right, onBack }: { title: string; right?: React.
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   title: { flex: 1, textAlign: 'center' },
-  side: { minWidth: 42, alignItems: 'flex-end' },
+  side: { minWidth: 44, alignItems: 'flex-end' },
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressy } from './Pressy';
 import { Txt } from './Txt';
@@ -22,7 +22,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
   const content = (
     <View style={[styles.inner, small && styles.small]}>
       {loading ? <ActivityIndicator color={colors.text} /> : icon}
-      <Txt variant={small ? 'small' : 'heading'} color={variant === 'ghost' ? colors.rose : colors.text}>
+      <Txt variant={small ? 'small' : 'heading'} color={variant === 'ghost' ? colors.rose : variant === 'danger' ? colors.danger : colors.text} numberOfLines={2} style={styles.label}>
         {title}
       </Txt>
     </View>
@@ -32,6 +32,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
       testID={testID}
       onPress={inactive ? undefined : onPress}
       hapticStyle={inactive ? 'none' : 'tap'}
+      accessibilityLabel={title}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       style={[styles.base, small && styles.baseSmall, inactive && styles.disabled, style]}
     >
@@ -47,12 +48,13 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.lg, overflow: 'hidden', minHeight: 54 },
-  baseSmall: { minHeight: 38, borderRadius: radius.md },
+  base: { borderRadius: radius.lg, overflow: 'hidden', minHeight: 54, ...(Platform.OS === 'web' ? ({ boxShadow: '0 6px 22px rgba(201,24,74,0.18)' } as object) : {}) },
+  baseSmall: { minHeight: 44, borderRadius: radius.md, ...(Platform.OS === 'web' ? ({ boxShadow: 'none' } as object) : {}) },
   fill: { flex: 1, justifyContent: 'center' },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md },
   small: { paddingHorizontal: space.lg, paddingVertical: space.xs },
   glass: { backgroundColor: colors.surfaceStrong, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   danger: { backgroundColor: 'rgba(255,90,95,0.18)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.danger },
-  disabled: { opacity: 0.5 },
+  label: { flexShrink: 1, textAlign: 'center' },
+  disabled: { opacity: 0.45 },
 });

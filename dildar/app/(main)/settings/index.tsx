@@ -14,7 +14,9 @@ import { updateSettings, useSettings } from '@/lib/settings';
 import { useSession } from '@/lib/session';
 import { api } from '@/lib/api';
 import { coupleLevel } from '@/lib/streak';
+import { sound } from '@/lib/sounds';
 import { haptic } from '@/lib/haptics';
+import { openOnboarding } from '@/features/onboarding/state';
 import { authenticate } from '@/features/lock/lockStore';
 
 export default function Settings() {
@@ -73,10 +75,15 @@ export default function Settings() {
         <Divider />
         <ListRow icon="pulse-outline" title={s.settings.haptics} toggle={{ value: st.haptics, onChange: (v) => updateSettings({ haptics: v }) }} />
         <Divider />
+        <ListRow icon="volume-medium-outline" title={s.polish.sounds} toggle={{ value: st.sounds, onChange: (v) => { updateSettings({ sounds: v }); if (v) sound.pop(); } }} />
+        <Divider />
         <ListRow icon="leaf-outline" title={s.settings.reduceMotion} toggle={{ value: st.reduceMotion, onChange: (v) => updateSettings({ reduceMotion: v }) }} />
       </Glass>
 
+      <Txt variant="tiny" muted style={styles.heading}>{s.polish.about}</Txt>
       <Glass padded={false} style={styles.section}>
+        <ListRow icon="sparkles-outline" title={s.polish.tour} subtitle={s.polish.tourBody} onPress={openOnboarding} />
+        <Divider />
         <ListRow icon="log-out-outline" title={s.auth.signOut} danger onPress={signOut} />
       </Glass>
       <Txt variant="tiny" muted center>{fmt(s.settings.version, { v: Constants.expoConfig?.version ?? '1.0.0' })}</Txt>
@@ -90,5 +97,6 @@ const styles = StyleSheet.create({
   heart: { fontSize: 22 },
   bar: { height: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: colors.surfaceStrong, overflow: 'hidden' },
   fill: { height: 6, backgroundColor: colors.accent },
+  heading: { marginBottom: -space.sm, paddingHorizontal: space.xs },
   section: { paddingHorizontal: space.lg },
 });

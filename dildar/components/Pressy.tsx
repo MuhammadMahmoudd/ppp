@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptic } from '@/lib/haptics';
 import { springs } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/settings';
 
+const WEB_POINTER = (Platform.OS === 'web' ? { cursor: 'pointer' } : {}) as ViewStyle;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type PressyProps = Omit<PressableProps, 'style'> & {
@@ -13,11 +14,11 @@ export type PressyProps = Omit<PressableProps, 'style'> & {
   hapticStyle?: 'tap' | 'select' | 'send' | 'none';
 };
 
-/** Pressable with a spring scale + haptic on press. */
+/** Pressable with a spring scale, press dim, haptic and soft tick on press. Keyboard focus ring comes from public/index.html. */
 export function Pressy({ style, scaleTo = 0.96, hapticStyle = 'tap', onPressIn, onPressOut, onPress, ...rest }: PressyProps) {
   const scale = useSharedValue(1);
   const reduce = useReducedMotion();
-  const aStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const aStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }], opacity: 1 - (1 - scale.value) * 1.6 }));
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -34,7 +35,7 @@ export function Pressy({ style, scaleTo = 0.96, hapticStyle = 'tap', onPressIn, 
         if (hapticStyle !== 'none') haptic[hapticStyle]();
         onPress?.(e);
       }}
-      style={[style, aStyle]}
+      style={[style, WEB_POINTER, aStyle]}
     />
   );
 }

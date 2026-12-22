@@ -32,6 +32,7 @@ export function ListRow({ icon, title, subtitle, value, onPress, toggle, danger 
             value={toggle.value}
             disabled={toggle.disabled}
             onValueChange={(v) => { haptic.select(); toggle.onChange(v); }}
+            accessibilityLabel={title}
             trackColor={{ true: colors.accent, false: colors.surfaceStrong }}
             thumbColor={colors.text}
             {...WEB_SWITCH}
@@ -42,7 +43,7 @@ export function ListRow({ icon, title, subtitle, value, onPress, toggle, danger 
       ) : null}
     </View>
   );
-  if (onPress && !toggle) return <Pressy onPress={onPress} scaleTo={0.98}>{body}</Pressy>;
+  if (onPress && !toggle) return <Pressy onPress={onPress} scaleTo={0.98} accessibilityLabel={title} accessibilityHint={subtitle}>{body}</Pressy>;
   return body;
 }
 
@@ -56,7 +57,7 @@ const WEB_SWITCH = (Platform.OS === 'web' ? { activeThumbColor: colors.text, act
 
 const styles = StyleSheet.create({
   switchBox: Platform.OS === 'web' ? { direction: 'ltr' } : {},
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 52 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 56 },
   flex: { flex: 1 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
 });

@@ -12,12 +12,13 @@ import { tpl, usePackText } from '../../packText';
 import { loadSecret, newSalt, saveSecret } from '../../secrets';
 import { Segmented } from '../../ui/Segmented';
 import type { RoomProps } from '../../rooms/types';
-import { outcomeFor, sideOf } from './boardKit';
+import { Stage } from '../../shell/Stage';
+import { sideOf } from './boardKit';
 import {
   bsAnswer, bsAnswerShot, bsAudit, bsCommit, bsEmptyLayout, bsFire, bsFleet, bsPending, bsPlace, bsPlacedAll, bsRandomLayout, bsRematch,
   bsRemoveShip, bsReveal, bsSetSize, bsShipCells, type BattleshipState, type BsShot,
 } from './battleshipLogic';
-import { Hint, PlayerStrip, ResultBanner, THEIRS, TurnLine, useBoardWidth } from './ui';
+import { Hint, THEIRS, useBoardShell } from './ui';
 
 type Secret = { layout: string; salt: string };
 const slotOf = (round: number) => `bs.${round}`;
@@ -57,9 +58,6 @@ export function BattleshipRoom({ sessionId, state, apply, me, partnerId, partner
   });
   const size = state.size;
   const fleet = bsFleet(size);
-  const W = useBoardWidth(400);
-  const cell = Math.floor(W / size);
-  const side = cell * size;
   const mySide = sideOf(state.players, me);
   const theirSide = mySide === '1' ? '2' : '1';
 
@@ -162,6 +160,17 @@ export function BattleshipRoom({ sessionId, state, apply, me, partnerId, partner
 
   const audit = useMemo(() => (state.phase === 'done' ? bsAudit(state) : null), [state]);
 
+  const over = state.phase === 'reveal' || state.phase === 'done';
+  const verdict = audit === null || (audit.status !== 'ok' && audit.status !== 'cheat')
+    ? [t.verifying]
+    : audit.status === 'ok'
+      ? [t.fair]
+      : [audit.cheater === me ? t.cheatYou : tpl(t.cheatThem, { name: partnerName }), audit.reason === 'commit' ? t.rCommit : audit.reason === 'layout' ? t.rLayout : t.rAnswer];
+  useBoardShell({
+    me, partnerId, points: state.scores, turn: state.phase === 'battle' ? state.turn : null, winner: over ? state.winner : null, readOnly, tint: false, delayMs: 1400,
+    notes: over ? verdict : undefined, rematch: state.phase === 'done' ? () => apply((x) => bsRematch(x)) : undefined,
+  });
+
   const fire = useCallback((i: number) => {
     haptic.send();
     apply((x) => bsFire(x, me, i));
@@ -171,49 +180,62 @@ export function BattleshipRoom({ sessionId, state, apply, me, partnerId, partner
   if (state.phase === 'place') {
     const partnerReady = !!state.commits[partnerId];
     const canSize = !readOnly && !committed && !partnerReady && !mine;
+    const allPlaced = bsPlacedAll(draft, size);
+    const editing = !committed && !mine && !readOnly;
     return (
-      <View style={styles.gap}>
-        <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={state.scores} turn={null} />
-        <Txt variant="heading" center>{t.place}</Txt>
-        <Segmented value={String(size)} disabled={!canSize} onChange={(v) => apply((x) => bsSetSize(x, v === '10' ? 10 : 8))} options={[{ value: '8', label: t.quick }, { value: '10', label: t.classic }]} />
-        <View style={[styles.grid, { width: side, height: side }]}>
-          {Array.from({ length: size * size }, (_, i) => {
-            const ch = myLayout[i];
-            return (
-              <Pressable key={i} disabled={committed || readOnly || !!mine} onPress={() => tapPlace(i)} style={[styles.water, { width: cell, height: cell }, ch !== '0' && styles.ship]} accessibilityLabel={`${i + 1}`}>
-                {ch !== '0' && <Txt variant="tiny" color={colors.bg}>{fleet[Number(ch) - 1]}</Txt>}
-              </Pressable>
-            );
-          })}
-        </View>
-        {!committed && !mine && !readOnly ? (
-          <>
-            <View style={styles.tray}>
-              {fleet.map((len, k) => {
-                const placed = bsShipCells(draft, k).length === len;
+      <Stage
+        top={canSize ? <Segmented value={String(size)} onChange={(v) => apply((x) => bsSetSize(x, v === '10' ? 10 : 8))} options={[{ value: '8', label: t.quick }, { value: '10', label: t.classic }]} /> : <Txt variant="heading" center>{t.place}</Txt>}
+        footerHeight={106}
+        footer={
+          editing ? (
+            <>
+              {/* the tray turns into the Ready button once every ship is down */}
+              {allPlaced ? (
+                <Button title={t.ready} disabled={!loaded} onPress={commitFleet} />
+              ) : (
+                <View style={styles.tray}>
+                  {fleet.map((len, k) => {
+                    const placed = bsShipCells(draft, k).length === len;
+                    return (
+                      <Pressy key={k} hapticStyle="select" disabled={placed} onPress={() => setSel(k)} accessibilityLabel={`${len}`} style={[styles.chipShip, sel === k && styles.chipSel, placed && styles.chipDone]}>
+                        <View style={styles.blocks}>
+                          {Array.from({ length: len }, (_, b) => <View key={b} style={styles.block} />)}
+                        </View>
+                      </Pressy>
+                    );
+                  })}
+                </View>
+              )}
+              <View style={styles.row}>
+                <Button small variant="glass" style={styles.flex} title={`${horizontal ? '↔' : '↕'} ${t.rotate}`} onPress={() => setHorizontal((h) => !h)} />
+                <Button small variant="glass" style={styles.flex} title={t.random} onPress={() => { haptic.tap(); setDraft(bsRandomLayout(size, rng)); setSel(null); }} />
+                <Button small variant="glass" style={styles.flex} title={t.clear} onPress={() => { setDraft(bsEmptyLayout(size)); setSel(0); }} />
+              </View>
+            </>
+          ) : committed ? (
+            <Hint>{partnerReady ? t.locked : `${t.locked}  ·  ${tpl(t.waitPlace, { name: partnerName })}`}</Hint>
+          ) : !readOnly ? (
+            <Button title={t.ready} onPress={commitFleet} />
+          ) : null
+        }
+      >
+        {({ w, h }) => {
+          const cell = Math.floor((Math.min(w, h, 460) - 2) / size);
+          return (
+            <View style={[styles.grid, { width: cell * size + 2, height: cell * size + 2 }]}>
+              {Array.from({ length: size * size }, (_, i) => {
+                const ch = myLayout[i];
                 return (
-                  <Pressy key={k} hapticStyle="select" disabled={placed} onPress={() => setSel(k)} style={[styles.chipShip, sel === k && styles.chipSel, placed && styles.chipDone]}>
-                    <View style={styles.blocks}>
-                      {Array.from({ length: len }, (_, b) => <View key={b} style={styles.block} />)}
-                    </View>
-                  </Pressy>
+                  <Pressable key={i} disabled={!editing} onPress={() => tapPlace(i)} style={[styles.water, { width: cell, height: cell }, ch !== '0' && styles.ship]} accessibilityLabel={`${i + 1}`} />
                 );
               })}
+              {editing && !/[1-9]/.test(draft) ? (
+                <View style={styles.coach}><Txt variant="small" center>{t.placeHint}</Txt></View>
+              ) : null}
             </View>
-            <View style={styles.row}>
-              <Button small variant="glass" style={styles.flex} title={`${horizontal ? '↔' : '↕'} ${t.rotate}`} onPress={() => setHorizontal((h) => !h)} />
-              <Button small variant="glass" style={styles.flex} title={t.random} onPress={() => { haptic.tap(); setDraft(bsRandomLayout(size, rng)); setSel(null); }} />
-              <Button small variant="glass" style={styles.flex} title={t.clear} onPress={() => { setDraft(bsEmptyLayout(size)); setSel(0); }} />
-            </View>
-            <Hint>{t.placeHint}</Hint>
-            <Button title={t.ready} disabled={!loaded || !bsPlacedAll(draft, size)} onPress={commitFleet} />
-          </>
-        ) : committed ? (
-          <Hint>{partnerReady ? t.locked : `${t.locked}  ·  ${tpl(t.waitPlace, { name: partnerName })}`}</Hint>
-        ) : !readOnly ? (
-          <Button title={t.ready} onPress={commitFleet} />
-        ) : null}
-      </View>
+          );
+        }}
+      </Stage>
     );
   }
 
@@ -229,76 +251,76 @@ export function BattleshipRoom({ sessionId, state, apply, me, partnerId, partner
   const lastShot = state.shots[state.shots.length - 1];
   const lastDone = [...state.shots].reverse().find((s) => s.res !== null);
   const myTurn = state.phase === 'battle' && state.turn === me && !pending && !readOnly;
-  const mini = Math.floor((side * 0.62) / size);
+  const mini = Math.floor(120 / size);
   const lastMsg = lastDone
     ? lastDone.by === mySide
       ? lastDone.res === 'sunk' ? t.youSunk : lastDone.res === 'hit' ? t.youHit : t.youMiss
       : tpl(lastDone.res === 'sunk' ? t.theySunk : lastDone.res === 'hit' ? t.theyHit : t.theyMiss, { name: partnerName })
     : '';
-  const over = state.phase === 'reveal' || state.phase === 'done';
 
   return (
-    <View style={styles.gap}>
-      <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={state.scores} turn={over ? null : state.turn} />
-      <TurnLine turn={state.turn} me={me} partnerName={partnerName} over={over} />
-
-      <Txt variant="heading" center>{tpl(t.enemy, { name: partnerName })}</Txt>
-      <View style={[styles.grid, { width: side, height: side }]}>
-        {Array.from({ length: size * size }, (_, i) => {
-          const shot = myShots.get(i);
-          const hidden = enemyReveal && enemyReveal[i] !== '0' && !shot;
-          const isLast = lastShot && lastShot.by === mySide && lastShot.at === i;
-          return (
-            <Pressable
-              key={i}
-              disabled={!myTurn || !!shot}
-              onPress={() => fire(i)}
-              accessibilityLabel={`${i + 1}`}
-              style={[styles.water, { width: cell, height: cell }, hidden && styles.revealed, shot?.res === 'hit' && styles.hitBg, (shot?.res === 'sunk' || sunkEnemy.has(i)) && styles.sunkBg, isLast && styles.lastRing]}
-            >
-              <Mark shot={shot} big={cell} />
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.row}>
-        <Txt variant="small" muted style={styles.flex}>{tpl(t.enemyLeft, { n: enemyLeft })}</Txt>
-        <Txt variant="small" muted>{tpl(t.yourLeft, { n: yourLeft })}</Txt>
-      </View>
-      {lastMsg ? <Txt center key={state.shots.length} color={lastDone?.by === mySide ? colors.rose : colors.text}>{lastMsg}</Txt> : null}
-      {!over && (myTurn ? <Hint>{t.fire}</Hint> : pending && pending.by === mySide ? <Hint>{tpl(t.waitAnswer, { name: partnerName })}</Hint> : <Hint>{tpl(t.aiming, { name: partnerName })}</Hint>)}
-      {!over && loaded && !mine && !readOnly ? <Txt variant="small" color={colors.warning} center>{t.lost}</Txt> : null}
-
-      <Txt variant="heading" center>{t.yours}</Txt>
-      <View style={[styles.grid, { width: mini * size, height: mini * size }]}>
-        {Array.from({ length: size * size }, (_, i) => {
-          const ch = myLayout[i];
-          const shot = theirShots.get(i);
-          const mineShip = !!mine && ch !== '0';
-          return (
-            <View key={i} style={[styles.water, { width: mini, height: mini }, mineShip && styles.ship, shot?.res && shot.res !== 'miss' && styles.hitBg]}>
-              <Mark shot={shot?.res ? shot : undefined} big={mini} />
-            </View>
-          );
-        })}
-      </View>
-
-      {over && (
-        <ResultBanner outcome={outcomeFor(state.winner, me)} partnerName={partnerName} readOnly={readOnly} onRematch={state.phase === 'done' ? () => apply((x) => bsRematch(x)) : undefined}>
-          {audit === null ? <Hint>{t.verifying}</Hint> : audit.status === 'ok' ? <Txt center color={colors.success}>{t.fair}</Txt> : audit.status === 'cheat' ? (
-            <View style={styles.gap}>
-              <Txt center color={colors.danger}>{audit.cheater === me ? t.cheatYou : tpl(t.cheatThem, { name: partnerName })}</Txt>
-              <Txt variant="small" muted center>{audit.reason === 'commit' ? t.rCommit : audit.reason === 'layout' ? t.rLayout : t.rAnswer}</Txt>
-            </View>
-          ) : <Hint>{t.verifying}</Hint>}
-        </ResultBanner>
-      )}
-    </View>
+    <Stage
+      footer={
+        <View style={styles.dock}>
+          <View style={[styles.grid, { width: mini * size + 2, height: mini * size + 2 }]} accessibilityLabel={t.yours}>
+            {Array.from({ length: size * size }, (_, i) => {
+              const shot = theirShots.get(i);
+              const mineShip = !!mine && myLayout[i] !== '0';
+              return (
+                <View key={i} style={[styles.water, { width: mini, height: mini }, mineShip && styles.ship, shot?.res && shot.res !== 'miss' && styles.hitBg]}>
+                  <Mark shot={shot?.res ? shot : undefined} big={mini} />
+                </View>
+              );
+            })}
+          </View>
+          <View style={styles.info}>
+            <Txt variant="heading" key={state.shots.length} numberOfLines={2} color={lastDone?.by === mySide ? colors.rose : colors.text}>
+              {lastMsg || (myTurn ? t.fire : tpl(t.aiming, { name: partnerName }))}
+            </Txt>
+            {!over && loaded && !mine && !readOnly ? (
+              <Txt variant="tiny" color={colors.warning}>{t.lost}</Txt>
+            ) : !over && lastMsg ? (
+              <Txt variant="small" muted numberOfLines={1}>{myTurn ? t.fire : pending && pending.by === mySide ? tpl(t.waitAnswer, { name: partnerName }) : tpl(t.aiming, { name: partnerName })}</Txt>
+            ) : null}
+            <Txt variant="tiny" muted>{tpl(t.enemyLeft, { n: enemyLeft })}</Txt>
+            <Txt variant="tiny" muted>{tpl(t.yourLeft, { n: yourLeft })}</Txt>
+          </View>
+        </View>
+      }
+    >
+      {({ w, h }) => {
+        const cell = Math.floor((Math.min(w, h, 460) - 2) / size);
+        return (
+          <View style={[styles.grid, myTurn && styles.gridOn, { width: cell * size + 2, height: cell * size + 2 }]} accessibilityLabel={tpl(t.enemy, { name: partnerName })}>
+            {Array.from({ length: size * size }, (_, i) => {
+              const shot = myShots.get(i);
+              const hidden = enemyReveal && enemyReveal[i] !== '0' && !shot;
+              const isLast = lastShot && lastShot.by === mySide && lastShot.at === i;
+              return (
+                <Pressable
+                  key={i}
+                  disabled={!myTurn || !!shot}
+                  onPress={() => fire(i)}
+                  accessibilityLabel={`${i + 1}`}
+                  style={({ pressed }) => [styles.water, { width: cell, height: cell }, pressed && styles.aim, hidden && styles.revealed, shot?.res === 'hit' && styles.hitBg, (shot?.res === 'sunk' || sunkEnemy.has(i)) && styles.sunkBg, isLast && styles.lastRing]}
+                >
+                  <Mark shot={shot} big={cell} />
+                </Pressable>
+              );
+            })}
+          </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  dock: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  info: { flex: 1, gap: 2 },
+  coach: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: space.lg, pointerEvents: 'none' },
+  gridOn: { borderColor: colors.accent },
+  aim: { backgroundColor: 'rgba(255,200,97,0.45)' },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   flex: { flex: 1 },
   grid: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', borderRadius: radius.sm, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(143,211,255,0.05)' },
@@ -310,10 +332,10 @@ const styles = StyleSheet.create({
   lastRing: { borderWidth: 2, borderColor: colors.warning },
   miss: { backgroundColor: THEIRS, opacity: 0.55 },
   pulse: { backgroundColor: colors.warning, opacity: 0.8 },
-  tray: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
-  chipShip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
+  tray: { flexDirection: 'row', gap: 6, justifyContent: 'center', height: 54, alignItems: 'center' },
+  chipShip: { paddingHorizontal: 7, height: 44, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   chipSel: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.15)' },
   chipDone: { opacity: 0.35 },
   blocks: { flexDirection: 'row', gap: 2 },
-  block: { width: 12, height: 12, borderRadius: 3, backgroundColor: SHIP },
+  block: { width: 10, height: 14, borderRadius: 3, backgroundColor: SHIP },
 });

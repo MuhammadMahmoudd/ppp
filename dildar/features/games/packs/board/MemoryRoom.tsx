@@ -9,11 +9,12 @@ import { newSeed } from '../../packKit';
 import { usePackText } from '../../packText';
 import { Segmented } from '../../ui/Segmented';
 import type { RoomProps } from '../../rooms/types';
-import { outcomeFor } from './boardKit';
+import { Stage } from '../../shell/Stage';
 import { MM_LEVELS, mmDeck, mmFlip, mmRematch, mmResolve, mmStart, type MemoryState, type MmLevel } from './memoryLogic';
-import { Hint, MINE, PlayerStrip, ResultBanner, THEIRS, TurnLine, useBoardWidth } from './ui';
+import { Hint, MINE, THEIRS, useBoardShell } from './ui';
 
 const GAP = 8;
+const RATIO = 1.12; // card height / width
 
 function Card({ up, emoji, size, color, disabled, onPress, label }: { up: boolean; emoji: string; size: number; color: string | null; disabled: boolean; onPress: () => void; label: string }) {
   const p = useSharedValue(up ? 1 : 0);
@@ -22,7 +23,7 @@ function Card({ up, emoji, size, color, disabled, onPress, label }: { up: boolea
   }, [up, p]);
   const wrap = useAnimatedStyle(() => ({ transform: [{ perspective: 700 }, { rotateY: `${p.value * 180}deg` }] }));
   return (
-    <Pressable disabled={disabled} onPress={onPress} accessibilityLabel={label} style={{ width: size, height: size * 1.1 }}>
+    <Pressable disabled={disabled} onPress={onPress} accessibilityLabel={label} style={{ width: size, height: Math.floor(size * RATIO) }}>
       <Animated.View style={[styles.flip, wrap]}>
         <View style={[styles.face, styles.back]}><Txt style={styles.q}>?</Txt></View>
         <View style={[styles.face, styles.front, color ? { borderColor: color, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.12)' } : null]}>
@@ -33,7 +34,7 @@ function Card({ up, emoji, size, color, disabled, onPress, label }: { up: boolea
   );
 }
 
-export function MemoryRoom({ state, apply, me, partnerId, partnerName, readOnly }: RoomProps<MemoryState>) {
+export function MemoryRoom({ state, apply, me, partnerId, readOnly }: RoomProps<MemoryState>) {
   const t = usePackText({
     ckb: {
       setup: 'قەبارەی یاری هەڵبژێرە', easy: 'ئاسان ٤×٤', medium: 'ناوەند ٤×٥', hard: 'قورس ٥×٦', start: 'دەستپێبکە',
@@ -44,12 +45,14 @@ export function MemoryRoom({ state, apply, me, partnerId, partnerName, readOnly 
       hint: 'Flip two cards — a match earns another turn', pairs: 'pairs',
     },
   });
-  const W = useBoardWidth(420);
   const [level, setLevel] = useState<MmLevel>('easy');
   const play = state.phase === 'play';
   const lv = MM_LEVELS[play ? state.level : level];
   const deck = useMemo(() => (play ? mmDeck(state.seed, state.level) : []), [play, state.seed, state.level]);
-  const size = Math.floor((W - GAP * (lv.cols - 1)) / lv.cols);
+  useBoardShell({
+    me, partnerId, points: state.scores, wins: state.wins, turn: play ? state.turn : null, winner: play ? state.winner : null, readOnly,
+    rematch: () => { const seed = newSeed(); apply((x) => mmRematch(x, x.level, seed)); },
+  });
   const myTurn = play && state.turn === me && !state.winner && !readOnly;
   const resolving = useRef(false);
 
@@ -84,20 +87,23 @@ export function MemoryRoom({ state, apply, me, partnerId, partnerName, readOnly 
 
   if (!play) {
     return (
-      <View style={styles.gap}>
-        <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={state.scores} wins={state.wins} turn={null} />
+      <Stage>
+        <View style={styles.setup}>
         <Txt variant="heading" center>{t.setup}</Txt>
         <Segmented value={level} disabled={readOnly} onChange={setLevel} options={[{ value: 'easy', label: t.easy }, { value: 'medium', label: t.medium }, { value: 'hard', label: t.hard }]} />
         {!readOnly && <Button title={t.start} onPress={() => { const seed = newSeed(); apply((x) => mmStart(x, level, seed)); }} />}
-      </View>
+        </View>
+      </Stage>
     );
   }
 
   return (
-    <View style={styles.gap}>
-      <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={state.scores} wins={state.wins} turn={state.winner ? null : state.turn} pointsLabel={t.pairs} />
-      <TurnLine turn={state.turn} me={me} partnerName={partnerName} over={!!state.winner} />
-      <View style={[styles.grid, { width: W }]}>
+    <Stage footerHeight={28} footer={state.winner ? null : <Hint>{t.hint}</Hint>}>
+      {({ w, h }) => {
+        const rows = Math.ceil(deck.length / lv.cols);
+        const size = Math.floor(Math.min((Math.min(w, 460) - GAP * (lv.cols - 1)) / lv.cols, (h - GAP * (rows - 1)) / rows / RATIO));
+        return (
+      <View style={[styles.grid, { width: size * lv.cols + GAP * (lv.cols - 1) }]}>
         {deck.map((emoji, i) => {
           const o = state.owner[i];
           const up = o !== '0' || state.flipped.includes(i);
@@ -115,17 +121,14 @@ export function MemoryRoom({ state, apply, me, partnerId, partnerName, readOnly 
           );
         })}
       </View>
-      {state.winner ? (
-        <ResultBanner outcome={outcomeFor(state.winner, me)} partnerName={partnerName} readOnly={readOnly} onRematch={() => { const seed = newSeed(); apply((x) => mmRematch(x, x.level, seed)); }} />
-      ) : (
-        <Hint>{t.hint}</Hint>
-      )}
-    </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  setup: { alignSelf: 'stretch', gap: space.lg },
   grid: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: GAP, justifyContent: 'center' },
   flip: { flex: 1 },
   face: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backfaceVisibility: 'hidden', borderWidth: 1, borderColor: colors.border },

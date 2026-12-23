@@ -27,8 +27,11 @@
         -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
         -webkit-user-select: none; user-select: none;
       }
+      [dir="rtl"] input:placeholder-shown, [dir="rtl"] textarea:placeholder-shown { direction: rtl; unicode-bidi: normal; text-align: right; }
       input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Follow Safari's collapsing bars, so the bottom of a game is never behind them. */
+      @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
       /* Visible, on-brand focus ring for keyboard users only. */
       :focus { outline: none; }
       [tabindex]:focus-visible, button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="tab"]:focus-visible {

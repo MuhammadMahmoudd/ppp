@@ -17,7 +17,7 @@ export function Segmented<T extends string>({ value, options, onChange, disabled
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, backgroundColor: colors.surface },
-  seg: { flex: 1, paddingVertical: space.sm, borderRadius: radius.pill, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: radius.pill, backgroundColor: colors.surface },
+  seg: { flex: 1, paddingVertical: 6, borderRadius: radius.pill, alignItems: 'center' },
   on: { backgroundColor: colors.accent },
 });

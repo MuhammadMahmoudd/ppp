@@ -15,8 +15,9 @@ import { todDraw, todResolve, todSetFilter, todSetHeat, todSurprise, type TodSta
 import { sendDare } from '../dares';
 import { FlipCard } from '../ui/FlipCard';
 import { HeatPicker } from '../ui/HeatPicker';
-import { Scoreboard, TurnPill } from '../ui/Scoreboard';
+import { Scoreboard } from '../ui/Scoreboard';
 import { Segmented } from '../ui/Segmented';
+import { Stage } from '../shell/Stage';
 import type { RoomProps } from './types';
 
 export function TruthDareRoom({ state, apply, me, partnerName, locale, spicyActive, cards, readOnly }: RoomProps<TodState>) {
@@ -51,63 +52,73 @@ export function TruthDareRoom({ state, apply, me, partnerName, locale, spicyActi
   };
 
   return (
-    <View style={styles.gap}>
-      <Scoreboard scores={state.scores} turn={state.turn} round={state.round} />
-      <TurnPill mine={myTurn} name={partnerName} />
-      <Segmented
-        value={ld ? 'ld' : 'all'}
-        disabled={readOnly || !!cur}
-        onChange={(v) => apply((st) => todSetFilter(st, v))}
-        options={[{ value: 'all', label: s.games.tod.filterAll }, { value: 'ld', label: s.games.tod.filterLd }]}
-      />
-      <HeatPicker value={state.heat} maxHeat={maxHeat} disabled={readOnly || !!cur} onChange={(h) => apply((st) => todSetHeat(st, h))} />
-      {state.heat === 4 && <Txt variant="small" muted center>{s.games.tod.level4Note}</Txt>}
-
-      <FlipCard
-        faceKey={cur ? `${cur.card.id}:${state.round}` : null}
-        title={cur ? `${cur.kind === 'truth' ? s.games.tod.truth : s.games.tod.dare}${cur.card.ld ? ` ${s.games.tod.ldBadge}` : ''}` : undefined}
-        body={cur ? textOf(cur.card.text, locale) : undefined}
-        heat={cur?.card.heat ?? state.heat}
-        emoji="🎭"
-      />
-
-      {cur?.kind === 'dare' && cur.card.proof ? (
-        <Txt variant="small" center color={colors.coral}>{cur.card.proof === 'snap' ? s.games.tod.proofSnap : s.games.tod.proofVoice}</Txt>
-      ) : null}
-
-      {!readOnly && !cur && myTurn && (
-        pool('truth').length + pool('dare').length === 0 ? (
+    <Stage
+      top={
+        <>
+          <Scoreboard scores={state.scores} turn={state.turn} round={state.round} />
+          <Segmented
+            value={ld ? 'ld' : 'all'}
+            disabled={readOnly || !!cur}
+            onChange={(v) => apply((st) => todSetFilter(st, v))}
+            options={[{ value: 'all', label: s.games.tod.filterAll }, { value: 'ld', label: s.games.tod.filterLd }]}
+          />
+          <HeatPicker value={state.heat} maxHeat={maxHeat} disabled={readOnly || !!cur} onChange={(h) => apply((st) => todSetHeat(st, h))} />
+        </>
+      }
+      footerHeight={106}
+      footer={
+        readOnly ? null : cur ? (
+          <>
+            <View style={styles.row}>
+              <Button title={s.games.tod.done} onPress={() => { haptic.success(); apply((st) => todResolve(st, true)); }} style={styles.flex} />
+              <Button title={s.games.tod.skip} onPress={() => apply((st) => todResolve(st, false))} style={styles.flex} variant="glass" />
+            </View>
+            {cur.kind === 'dare' ? (
+              <View style={styles.row}>
+                {cur.card.proof === 'snap' && <Button title={s.games.tod.sendProofSnap} onPress={() => router.push('/snap/compose' as never)} variant="glass" small style={styles.flex} />}
+                {!sent && <Button title={cur.card.proof ? s.games.tod.sendAsDareProof : s.games.tod.sendAsDare} onPress={asDare} variant="ghost" small style={styles.flex} />}
+              </View>
+            ) : null}
+          </>
+        ) : !myTurn ? (
+          <Txt muted center>{fmt(s.games.waitingPartner, { name: partnerName })}</Txt>
+        ) : pool('truth').length + pool('dare').length === 0 ? (
           <Txt muted center>{s.games.tod.empty}</Txt>
         ) : (
-          <View style={styles.gap}>
+          <>
             <View style={styles.row}>
               <Button title={s.games.tod.truth} onPress={() => draw('truth')} style={styles.flex} disabled={!pool('truth').length} />
               <Button title={s.games.tod.dare} onPress={() => draw('dare')} style={styles.flex} variant="glass" disabled={!pool('dare').length} />
             </View>
             <Button title={s.games.tod.surprise} onPress={surprise} variant="ghost" small disabled={!unlocked('truth').length && !unlocked('dare').length} />
-          </View>
+          </>
         )
+      }
+    >
+      {({ w, h }) => (
+        <FlipCard
+          size={{ width: Math.min(w, 420), height: Math.min(h, 440) }}
+          faceKey={cur ? `${cur.card.id}:${state.round}` : null}
+          title={cur ? `${cur.kind === 'truth' ? s.games.tod.truth : s.games.tod.dare}${cur.card.ld ? ` ${s.games.tod.ldBadge}` : ''}` : undefined}
+          body={cur ? textOf(cur.card.text, locale) : undefined}
+          heat={cur?.card.heat ?? state.heat}
+          emoji="🎭"
+          footer={
+            sent ? (
+              <Txt variant="small" color={colors.success} center>{s.games.dares.sent}</Txt>
+            ) : cur?.kind === 'dare' && cur.card.proof ? (
+              <Txt variant="small" center color={colors.coral}>{cur.card.proof === 'snap' ? s.games.tod.proofSnap : s.games.tod.voiceHint}</Txt>
+            ) : state.heat === 4 ? (
+              <Txt variant="tiny" muted center>{s.games.tod.level4Note}</Txt>
+            ) : null
+          }
+        />
       )}
-      {!readOnly && !cur && !myTurn && <Txt muted center>{fmt(s.games.waitingPartner, { name: partnerName })}</Txt>}
-
-      {!readOnly && cur && (
-        <View style={styles.gap}>
-          <View style={styles.row}>
-            <Button title={s.games.tod.done} onPress={() => { haptic.success(); apply((st) => todResolve(st, true)); }} style={styles.flex} />
-            <Button title={s.games.tod.skip} onPress={() => apply((st) => todResolve(st, false))} style={styles.flex} variant="glass" />
-          </View>
-          {cur.kind === 'dare' && cur.card.proof === 'snap' && <Button title={s.games.tod.sendProofSnap} onPress={() => router.push('/snap/compose' as never)} variant="glass" small />}
-          {cur.kind === 'dare' && cur.card.proof === 'voice' && <Txt variant="small" muted center>{s.games.tod.voiceHint}</Txt>}
-          {cur.kind === 'dare' && !sent && <Button title={cur.card.proof ? s.games.tod.sendAsDareProof : s.games.tod.sendAsDare} onPress={asDare} variant="ghost" small />}
-        </View>
-      )}
-      {sent && <Txt variant="small" color={colors.success} center>{s.games.dares.sent}</Txt>}
-    </View>
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
   flex: { flex: 1 },
 });

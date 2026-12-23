@@ -8,9 +8,10 @@ import { Input } from '@/components/Input';
 import { Txt } from '@/components/Txt';
 import { haptic } from '@/lib/haptics';
 import { colors, space } from '@/lib/theme';
-import { TurnPill } from '../../../ui/Scoreboard';
+import { Scoreboard } from '../../../ui/Scoreboard';
 import { tpl, usePackText } from '../../../packText';
 import type { PackState } from '../../../registry';
+import { Page } from '../../../shell/Stage';
 import type { RoomProps } from '../../../rooms/types';
 import { cleanStoryLine, STORY_MAX_CHARS, STORY_MIN_LINES, storyAdd, storyCanEnd, storyEnd, storyOpeningText, storyToText, type StoryState } from '../storyLogic';
 import { Waiting } from '../ui';
@@ -28,7 +29,7 @@ const TEXT = {
   },
 };
 
-export function StoryBuilderRoom({ state, apply, me, partnerName, locale, readOnly }: RoomProps<PackState>) {
+export function StoryBuilderRoom({ state, apply, me, partnerId, partnerName, locale, readOnly }: RoomProps<PackState>) {
   const t = usePackText(TEXT);
   const s = state as StoryState;
   const [text, setText] = useState('');
@@ -69,27 +70,7 @@ export function StoryBuilderRoom({ state, apply, me, partnerName, locale, readOn
   };
 
   return (
-    <View style={styles.gap}>
-      {!done && <TurnPill mine={myTurn} name={partnerName} />}
-      <Glass style={styles.page}>
-        <Txt variant="heading" color={colors.warning} style={styles.opening}>{storyOpeningText(s, locale)}</Txt>
-        <Txt variant="body" style={styles.flow}>
-          {s.lines.map((l, i) => (
-            <Txt key={i} variant="body" color={colorOf(l.by)}>{`${l.text} `}</Txt>
-          ))}
-        </Txt>
-        {done && (
-          <Animated.View entering={FadeInDown.springify()}>
-            <Txt variant="heading" center color={colors.rose} style={styles.theEnd}>{t.theEnd}</Txt>
-          </Animated.View>
-        )}
-      </Glass>
-      <View style={styles.legend}>
-        <Txt variant="tiny" color={colors.rose}>{t.you}</Txt>
-        <Txt variant="tiny" muted>{tpl(t.sentences, { n: s.lines.length })}</Txt>
-        <Txt variant="tiny" color={colors.ice}>{partnerName}</Txt>
-      </View>
-
+    <Page footer={<View style={styles.gap}>
       {done ? (
         <Animated.View entering={FadeIn} style={styles.gap}>
           <Txt center muted>{t.done}</Txt>
@@ -121,17 +102,32 @@ export function StoryBuilderRoom({ state, apply, me, partnerName, locale, readOn
           )}
         </>
       )}
-    </View>
+      </View>}>
+      <Scoreboard scores={{}} turn={done ? null : myTurn ? me : partnerId} label={tpl(t.sentences, { n: s.lines.length })} />
+      <Glass style={styles.page}>
+        <Txt variant="heading" color={colors.warning} style={styles.opening}>{storyOpeningText(s, locale)}</Txt>
+        <Txt variant="body" style={styles.flow}>
+          {s.lines.map((l, i) => (
+            <Txt key={i} variant="body" color={colorOf(l.by)}>{`${l.text} `}</Txt>
+          ))}
+        </Txt>
+        {done && (
+          <Animated.View entering={FadeInDown.springify()}>
+            <Txt variant="heading" center color={colors.rose} style={styles.theEnd}>{t.theEnd}</Txt>
+          </Animated.View>
+        )}
+      </Glass>
+
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  page: { gap: space.md, minHeight: 160 },
+  gap: { gap: space.sm },
+  page: { gap: space.md, minHeight: 120 },
   opening: { fontStyle: 'italic' },
   flow: { lineHeight: 30 },
   theEnd: { marginTop: space.sm },
-  legend: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
-  input: { minHeight: 90 },
+  input: { minHeight: 64 },
   counter: { alignSelf: 'flex-end' },
 });

@@ -2,11 +2,14 @@
  * Every interaction has haptics: light on tap, medium on send, success on
  * streak milestones, rigid on dice. Long-distance touch patterns too.
  */
+import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { settingsStore } from './settings';
 import { sound } from './sounds';
 
-const enabled = () => settingsStore.get().haptics;
+/** browsers refuse to vibrate (and log an error) until the page was touched */
+const touched = () => Platform.OS !== 'web' || (typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive !== false);
+const enabled = () => settingsStore.get().haptics && touched();
 const safe = (p: Promise<void>) => p.catch(() => undefined);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

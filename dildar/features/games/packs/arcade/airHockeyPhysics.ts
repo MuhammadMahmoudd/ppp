@@ -8,8 +8,7 @@
  * at the bottom.
  *
  * Over the wire, positions are "normalised table coordinates" (x/W, y/H ∈ 0..1).
- * The physics is tuned to be forgiving of 100–300 ms latency: slowish puck,
- * big paddle, soft speed cap.
+ * Big paddle, soft speed cap: quick enough to be exciting on a phone-sized table.
  */
 
 export const W = 1;
@@ -17,14 +16,17 @@ export const H = 1.6;
 export const PUCK_R = 0.045;
 export const PADDLE_R = 0.085;
 export const GOAL_W = 0.4;
-export const MAX_PUCK_SPEED = 1.7; // table units / second
+export const MAX_PUCK_SPEED = 2.1; // table units / second
 export const SERVE_SPEED = 0;
 export const WALL_BOUNCE = 0.92;
 export const PADDLE_BOUNCE = 0.95;
 export const DAMPING = 0.12; // fraction of speed lost per second
 export const MIN_HIT_SPEED = 0.35; // a paddle touch always gives the puck at least this
-export const PADDLE_FOLLOW = 28; // 1/s, how fast a paddle chases its target
-export const MAX_PADDLE_SPEED = 3.2;
+export const PADDLE_FOLLOW = 45; // 1/s, how fast a paddle chases its target
+export const MAX_PADDLE_SPEED = 4.5;
+/** the rim slopes gently inwards, so a puck never comes to rest where no paddle can get behind it */
+export const RIM = 0.15;
+export const RIM_SLOPE = 0.9; // table units / s²
 export const WIN_SCORE = 7;
 export const COUNTDOWN_S = 3;
 export const MAX_DT = 1 / 20;
@@ -152,11 +154,18 @@ export function collidePaddle(puck: Puck, pad: Paddle): Puck | null {
 }
 
 // ─── one sub-step ──────────────────────────────────────────────────────────
-function substep(world: World, dt: number): StepResult {
+const BOTH: readonly Side[] = ['host', 'guest'];
+
+function substep(world: World, dt: number, hitters: readonly Side[]): StepResult {
   let { puck } = world;
   let event: StepEvent = null;
   const drag = Math.max(0, 1 - DAMPING * dt);
   puck = { x: puck.x + puck.vx * dt, y: puck.y + puck.vy * dt, vx: puck.vx * drag, vy: puck.vy * drag };
+
+  const mouth = Math.abs(puck.x - W / 2) < GOAL_W / 2;
+  const ax = puck.x < RIM ? RIM_SLOPE : puck.x > W - RIM ? -RIM_SLOPE : 0;
+  const ay = mouth ? 0 : puck.y < RIM ? RIM_SLOPE : puck.y > H - RIM ? -RIM_SLOPE : 0;
+  if (ax || ay) puck = { ...puck, vx: puck.vx + ax * dt, vy: puck.vy + ay * dt };
 
   // side walls
   if (puck.x < PUCK_R) {
@@ -186,7 +195,7 @@ function substep(world: World, dt: number): StepResult {
   }
 
   // paddles
-  for (const side of ['host', 'guest'] as const) {
+  for (const side of hitters) {
     const hit = collidePaddle(puck, world[side]);
     if (hit) {
       puck = hit;
@@ -202,9 +211,10 @@ function substep(world: World, dt: number): StepResult {
 /**
  * Advance the world by `dt` seconds. Paddles chase `inputs`; the puck is
  * integrated in small sub-steps so a fast puck never tunnels through a paddle.
+ * `hitters`: whose paddles touch the puck (online, a phone only judges its own).
  * Returns the first goal (the world is returned as it was at that moment).
  */
-export function stepPhysics(world: World, dt: number, inputs: Inputs): StepResult {
+export function stepPhysics(world: World, dt: number, inputs: Inputs, hitters: readonly Side[] = BOTH): StepResult {
   const d = clamp(Number.isFinite(dt) ? dt : 0, 0, MAX_DT);
   if (d === 0) return { world, goal: null, event: null };
   let w: World = world;
@@ -213,7 +223,7 @@ export function stepPhysics(world: World, dt: number, inputs: Inputs): StepResul
   const h = d / n;
   for (let i = 0; i < n; i++) {
     w = { ...w, host: movePaddle('host', w.host, inputs.host, h), guest: movePaddle('guest', w.guest, inputs.guest, h) };
-    const r = substep(w, h);
+    const r = substep(w, h, hitters);
     w = r.world;
     if (r.event) event = r.event === 'paddle' || !event ? r.event : event;
     if (r.goal) return { world: w, goal: r.goal, event };
@@ -239,6 +249,14 @@ export function newSim(hostScore = 0, guestScore = 0, serve: Side = 'host'): Sim
   return { world: newWorld(serve), mode: over ? 'over' : 'countdown', cd: COUNTDOWN_S, hostScore, guestScore, goals: hostScore + guestScore };
 }
 
+/** Count a goal; the player who conceded serves. Paddles stay where the players have them. */
+export function scoreGoal(sim: Sim, goal: Side): Sim {
+  const hostScore = sim.hostScore + (goal === 'host' ? 1 : 0);
+  const guestScore = sim.guestScore + (goal === 'guest' ? 1 : 0);
+  const next = newSim(hostScore, guestScore, goal === 'host' ? 'guest' : 'host');
+  return { ...next, world: { ...next.world, host: { ...sim.world.host, vx: 0, vy: 0 }, guest: { ...sim.world.guest, vx: 0, vy: 0 } } };
+}
+
 export type Tick = { sim: Sim; goal: Side | null; event: StepEvent; /** countdown digit changed */ digit: boolean };
 
 /** Advance the whole match. While counting down, paddles move but the puck stays put. */
@@ -254,12 +272,5 @@ export function tickSim(sim: Sim, dt: number, inputs: Inputs): Tick {
   }
   const r = stepPhysics(sim.world, d, inputs);
   if (!r.goal) return { sim: { ...sim, world: r.world }, goal: null, event: r.event, digit: false };
-  const hostScore = sim.hostScore + (r.goal === 'host' ? 1 : 0);
-  const guestScore = sim.guestScore + (r.goal === 'guest' ? 1 : 0);
-  const over = hostScore >= WIN_SCORE || guestScore >= WIN_SCORE;
-  // the player who conceded serves
-  const next = newSim(hostScore, guestScore, r.goal === 'host' ? 'guest' : 'host');
-  // keep paddles where the players have them
-  const world: World = { ...next.world, host: { ...r.world.host, vx: 0, vy: 0 }, guest: { ...r.world.guest, vx: 0, vy: 0 } };
-  return { sim: { ...next, world, mode: over ? 'over' : 'countdown' }, goal: r.goal, event: r.event, digit: false };
+  return { sim: scoreGoal({ ...sim, world: r.world }, r.goal), goal: r.goal, event: r.event, digit: false };
 }

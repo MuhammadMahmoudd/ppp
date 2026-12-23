@@ -20,7 +20,7 @@ export default section(
     partnerHere: '{name} لێرەیە',
     partnerAway: '{name} هێشتا نەهاتووە',
     yourTurn: 'نۆرەی تۆیە',
-    theirTurn: 'نۆرەی {name}ە',
+    theirTurn: 'نۆرەی {name}',
     finish: 'کۆتایی',
     finishConfirm: 'یارییەکە کۆتایی پێبهێنرێت؟',
     score: 'خاڵ',
@@ -59,6 +59,7 @@ export default section(
       rematch: 'دووبارە یاری بکەینەوە',
       rematchFailed: 'نەتوانرا یاری نوێ دروست بکرێت',
       backToGames: 'بۆ یارییەکان',
+      peek: 'بینینی یاری',
     },
     hist: {
       title: 'ئامار و خەڵاتەکان',
@@ -485,6 +486,7 @@ export default section(
       rematch: 'Rematch',
       rematchFailed: "Couldn't start a new game",
       backToGames: 'Back to games',
+      peek: 'See the board',
     },
     hist: {
       title: 'Stats & trophies',

@@ -6,10 +6,12 @@ import { Glass } from '@/components/Glass';
 import { Txt } from '@/components/Txt';
 import { colors, fonts, radius, space } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
+import { pressNow } from '@/lib/pressNow';
 import { rng } from '../../packKit';
 import { tpl, usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import { REACTION_BEST_OF, REACTION_MISS_MS, reactionBegin, reactionRematch, reactionReport, reactionWinner, type ReactionEntry, type ReactionState } from './reactionLogic';
 import { ResultCard, Waiting, fmtMs, ltr, useCommon, useKeys } from './ui';
@@ -124,11 +126,14 @@ export function ReactionRaceRoom({ state, apply, me, partnerId, partnerName, rea
   const bg = stage === 'go' ? 'rgba(91,214,160,0.85)' : stage === 'wait' ? 'rgba(201,24,74,0.55)' : colors.surface;
 
   return (
-    <View style={styles.gap}>
+    <Stage
+      footerHeight={live ? 0 : 54}
+      footer={canStart ? <Button title={s.phase === 'setup' ? c.start : t.next} onPress={() => { haptic.send(); apply((x) => reactionBegin(x as ReactionState, Date.now(), rng(1000) / 1000)); }} /> : null}
+    >
       <Scoreboard scores={s.scores} round={s.phase === 'live' || s.phase === 'ready' ? s.round : undefined} label={tpl(t.bestOf, { n: REACTION_BEST_OF })} />
 
       {live && !readOnly && (
-        <Pressable onPressIn={tap} accessibilityRole="button" accessibilityLabel={t.go} style={[styles.zone, { backgroundColor: bg }]}>
+        <Pressable {...pressNow} onPressIn={tap} accessibilityRole="button" accessibilityLabel={t.go} style={[styles.zone, { backgroundColor: bg }]}>
           {stage === 'wait' && <Animated.View entering={FadeIn} style={styles.center}><Txt variant="title" center>{t.wait}</Txt><Txt variant="small" muted center>{t.waitSub}</Txt></Animated.View>}
           {stage === 'go' && <Animated.View entering={ZoomIn.springify()} style={styles.center}><Txt style={styles.goText} center color={colors.bg}>{t.go}</Txt></Animated.View>}
           {stage === 'done' && (
@@ -143,11 +148,11 @@ export function ReactionRaceRoom({ state, apply, me, partnerId, partnerName, rea
       {live && readOnly && <Txt variant="heading" center>{t.wait}</Txt>}
 
       {(s.phase === 'setup') && (
-        <Glass style={styles.gap}><Txt variant="small" muted center>{t.intro}</Txt></Glass>
+        <Glass style={styles.gap}><Txt style={styles.bolt} center>⚡</Txt><Txt center>{t.intro}</Txt></Glass>
       )}
 
       {last && !live && (
-        <Animated.View key={s.history.length} entering={ZoomIn.springify().damping(12)}>
+        <Animated.View key={s.history.length} entering={ZoomIn.springify().damping(12)} style={styles.stretch}>
           <Glass style={styles.gap}>
             <Txt variant="tiny" muted center>{t.last}</Txt>
             <Txt variant="heading" center color={last.winner === me ? colors.rose : colors.text}>
@@ -165,16 +170,16 @@ export function ReactionRaceRoom({ state, apply, me, partnerId, partnerName, rea
         </Animated.View>
       )}
 
-      {canStart && <Button title={s.phase === 'setup' ? c.start : t.next} onPress={() => { haptic.send(); apply((x) => reactionBegin(x as ReactionState, Date.now(), rng(1000) / 1000)); }} />}
-
-      {s.phase === 'done' && <ResultCard winner={reactionWinner(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => reactionRematch(x as ReactionState))} />}
-    </View>
+      {s.phase === 'done' && <ResultCard winner={reactionWinner(s)} me={me} readOnly={readOnly} onRematch={() => apply((x) => reactionRematch(x as ReactionState))} />}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  zone: { minHeight: 300, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', padding: space.lg, borderWidth: 1, borderColor: colors.border },
+  gap: { gap: space.md, alignSelf: 'stretch' },
+  stretch: { alignSelf: 'stretch' },
+  bolt: { fontSize: 48, lineHeight: 60 },
+  zone: { flex: 1, alignSelf: 'stretch', borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', padding: space.lg, borderWidth: 1, borderColor: colors.border },
   center: { alignItems: 'center', gap: space.sm },
   goText: { fontSize: 56, lineHeight: 72, fontFamily: fonts.bold },
   ms: { fontSize: 44, lineHeight: 58, fontFamily: fonts.bold, color: colors.text },

@@ -65,7 +65,7 @@ export function ActionSheet({ item, body, myReaction, onClose, onReact, onReply,
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: space.xl },
+  center: { flex: 1, width: '100%', maxWidth: 460, alignSelf: 'center', justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: space.xl },
   reactions: { flexDirection: 'row', gap: 4, backgroundColor: colors.bgElevated, borderRadius: radius.pill, padding: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   emojiBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   emojiOn: { backgroundColor: colors.surfaceStrong },

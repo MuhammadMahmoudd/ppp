@@ -1,19 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Glass } from '@/components/Glass';
 import { Pressy } from '@/components/Pressy';
 import { Txt } from '@/components/Txt';
 import { colors, fonts, radius, space } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
+import { pressNow } from '@/lib/pressNow';
 import { newSeed } from '../../packKit';
 import { usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import { Segmented } from '../../ui/Segmented';
 import { LEVELS, completion, generateSudoku, isSolvedFrom, sudokuProgress, sudokuSolved, sudokuStart, sudokuWinner, type Grid, type Level, type SudokuState } from './sudokuLogic';
-import { Bar, ResultCard, ltr, useCommon, useKeys, useThrottled } from './ui';
+import { Progress, ResultCard, ltr, useCommon, useKeys, useThrottled } from './ui';
 
 const text = {
   ckb: {
@@ -27,7 +29,6 @@ const text = {
     erase: 'سڕینەوە',
     lost: 'کۆتایی هات',
     solved: 'تەواوت کرد! 🧩',
-    pct: 'تەواوبوون',
   },
   en: {
     levels: { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as Record<Level, string>,
@@ -40,7 +41,6 @@ const text = {
     erase: 'Erase',
     lost: 'Game over',
     solved: 'Solved! 🧩',
-    pct: 'Complete',
   },
 };
 
@@ -51,6 +51,42 @@ const peers = (a: number, b: number) => {
   return ra === rb || ca === cb || (Math.floor(ra / 3) === Math.floor(rb / 3) && Math.floor(ca / 3) === Math.floor(cb / 3));
 };
 
+/** One square. Memoised: a tap only redraws the squares whose look changed, not all 81. */
+const Cell = memo(function Cell({ i, size, v, nb, given, wrong, look, onPick }: {
+  i: number; size: number; v: number; nb: number; given: boolean; wrong: boolean; look: 'sel' | 'same' | 'rel' | null; onPick: (i: number) => void;
+}) {
+  const r = Math.floor(i / 9);
+  const col = i % 9;
+  return (
+    <Pressable
+      {...pressNow}
+      onPressIn={() => onPick(i)}
+      accessibilityRole="button"
+      accessibilityLabel={`${r + 1}-${col + 1}`}
+      style={[
+        styles.cell,
+        { width: size, height: size, borderRightWidth: col === 8 ? 0 : col % 3 === 2 ? 2 : StyleSheet.hairlineWidth, borderBottomWidth: r === 8 ? 0 : r % 3 === 2 ? 2 : StyleSheet.hairlineWidth },
+        look === 'rel' && styles.related,
+        look === 'same' && styles.same,
+        wrong && styles.wrong,
+        look === 'sel' && styles.selected,
+      ]}
+    >
+      {v ? (
+        <Txt style={[styles.digit, ltr, { fontSize: size * 0.56, lineHeight: size * 0.8 }, given ? styles.given : styles.mine, wrong && { color: colors.danger }]}>{String(v)}</Txt>
+      ) : nb ? (
+        <View style={styles.notes}>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+            <View key={d} style={styles.noteCell}>
+              <Txt style={[styles.note, { fontSize: size * 0.24, lineHeight: size * 0.3 }]}>{nb & (1 << d) ? String(d) : ' '}</Txt>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+});
+
 export function SudokuRoom({ sessionId, state, apply, me, partnerId, partnerName, readOnly }: RoomProps<PackState>) {
   const s = state as SudokuState;
   const t = usePackText(text);
@@ -59,7 +95,6 @@ export function SudokuRoom({ sessionId, state, apply, me, partnerId, partnerName
   const [show, setShow] = useState(s.showMistakes);
   const [sel, setSel] = useState<number | null>(null);
   const [noteMode, setNoteMode] = useState(false);
-  const [width, setWidth] = useState(320);
   const key = `${sessionId}|${s.seed}|${s.level}`;
   const puzzle = useMemo(() => (s.seed ? generateSudoku(s.seed, s.level) : null), [s.seed, s.level]);
   const blank = (): Local => ({ values: puzzle ? puzzle.puzzle.slice() : new Array(81).fill(0), notes: new Array(81).fill(0) });
@@ -135,23 +170,20 @@ export function SudokuRoom({ sessionId, state, apply, me, partnerId, partnerName
     else if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(1, 0); }
   }, s.phase === 'play');
 
-  const bs = Math.min(width, 380);
-  const cell = Math.floor(bs / 9);
-  const size = cell * 9;
+  const pick = useCallback((i: number) => { setSel(i); haptic.select(); }, []);
   const myPct = puzzle ? (s.phase === 'done' && s.solvedBy === me ? 100 : completion(puzzle.puzzle, local.values, puzzle.solution)) : 0;
   const selVal = sel !== null ? local.values[sel] : 0;
   const counts = useMemo(() => {
     const n = new Array(10).fill(0) as number[];
-    local.values.forEach((v, i) => { if (v && puzzle && v === puzzle.solution[i]) n[v]++; });
+    local.values.forEach((v, i) => { if (v) n[v]++; });
     return n;
   }, [local.values, puzzle]);
 
-  return (
-    <View style={styles.gap} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Scoreboard scores={s.scores} />
-
-      {s.phase === 'setup' && (
-        <Glass style={styles.gap}>
+  if (s.phase === 'setup' || !puzzle) {
+    return (
+      <Stage>
+        <Scoreboard scores={s.scores} />
+        <Glass style={styles.setup}>
           <Txt variant="heading" center>{t.pickLevel}</Txt>
           <Segmented value={level} disabled={readOnly} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: t.levels[l] }))} />
           <Txt variant="small" muted center>{t.mistakes}</Txt>
@@ -159,97 +191,74 @@ export function SudokuRoom({ sessionId, state, apply, me, partnerId, partnerName
           <Txt variant="small" muted center>{t.intro}</Txt>
           {!readOnly && <Button title={c.start} onPress={() => { haptic.success(); apply((x) => sudokuStart(x as SudokuState, level, show, newSeed())); }} />}
         </Glass>
-      )}
+      </Stage>
+    );
+  }
 
-      {s.phase !== 'setup' && puzzle && (
+  return (
+    <Stage
+      top={<Progress mine={myPct} theirs={s.progress[partnerId] ?? 0} name={partnerName} />}
+      footer={
         <>
-          <Bar pct={myPct} label={`${c.you} · ${t.pct}`} color={colors.rose} />
-          <Bar pct={s.progress[partnerId] ?? 0} label={`${partnerName} · ${t.pct}`} color={colors.coral} />
-
-          {!readOnly && (
-            <View style={[styles.board, { width: size, height: size }]}>
-              {Array.from({ length: 9 }, (_, r) => (
-                <View key={r} style={styles.row}>
-                  {Array.from({ length: 9 }, (_, col) => {
-                    const i = r * 9 + col;
-                    const given = puzzle.puzzle[i] !== 0;
-                    const v = local.values[i];
-                    const wrong = s.showMistakes && !given && v !== 0 && v !== puzzle.solution[i];
-                    const isSel = sel === i;
-                    const related = sel !== null && !isSel && peers(sel, i);
-                    const same = selVal !== 0 && v === selVal && !isSel;
-                    const nb = local.notes[i];
-                    return (
-                      <Pressy
-                        key={col}
-                        hapticStyle="none"
-                        scaleTo={0.92}
-                        disabled={s.phase !== 'play'}
-                        onPress={() => { setSel(i); haptic.select(); }}
-                        accessibilityLabel={`${r + 1}-${col + 1}`}
-                        style={[
-                          styles.cell,
-                          { width: cell, height: cell, borderEndWidth: col % 3 === 2 && col < 8 ? 2 : StyleSheet.hairlineWidth, borderBottomWidth: r % 3 === 2 && r < 8 ? 2 : StyleSheet.hairlineWidth },
-                          related && styles.related,
-                          same && styles.same,
-                          wrong && styles.wrong,
-                          isSel && styles.selected,
-                        ]}
-                      >
-                        {v ? (
-                          <Txt style={[styles.digit, ltr, { fontSize: cell * 0.5, lineHeight: cell * 0.7 }, given ? styles.given : styles.mine, wrong && { color: colors.danger }]}>{String(v)}</Txt>
-                        ) : nb ? (
-                          <View style={styles.notes}>
-                            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-                              <View key={d} style={styles.noteCell}>
-                                <Txt style={[styles.note, { fontSize: cell * 0.24, lineHeight: cell * 0.3 }]}>{nb & (1 << d) ? String(d) : ' '}</Txt>
-                              </View>
-                            ))}
-                          </View>
-                        ) : null}
-                      </Pressy>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
-          )}
-
-          {playing && (
-            <View style={styles.gap}>
-              <View style={styles.padRow}>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-                  <Pressy key={d} hapticStyle="none" onPress={() => enter(d)} style={[styles.num, counts[d] >= 9 && styles.numDone]}>
-                    <Txt variant="title" style={ltr}>{String(d)}</Txt>
-                  </Pressy>
-                ))}
-              </View>
-              <View style={styles.padRow}>
-                <Pressy hapticStyle="none" onPress={() => setNoteMode((v) => !v)} style={[styles.tool, noteMode && styles.toolOn]}>
-                  <Txt variant="small" center>✏️ {t.notes}</Txt>
-                </Pressy>
-                <Pressy hapticStyle="none" onPress={() => enter(0)} style={styles.tool}>
-                  <Txt variant="small" center>⌫ {t.erase}</Txt>
-                </Pressy>
-              </View>
-            </View>
-          )}
+          <View style={styles.padRow}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+              <Pressy key={d} hapticStyle="none" disabled={!playing} onPress={() => enter(d)} accessibilityLabel={String(d)} style={[styles.num, counts[d] >= 9 && styles.numDone]}>
+                <Txt style={[styles.numText, ltr]}>{String(d)}</Txt>
+                <Txt style={[styles.numLeft, ltr]}>{counts[d] >= 9 ? '✓' : String(9 - counts[d])}</Txt>
+              </Pressy>
+            ))}
+          </View>
+          <View style={styles.padRow}>
+            <Pressy hapticStyle="none" disabled={!playing} onPress={() => setNoteMode((v) => !v)} accessibilityState={{ selected: noteMode }} style={[styles.tool, noteMode && styles.toolOn]}>
+              <Txt variant="small" center>✏️ {t.notes}</Txt>
+            </Pressy>
+            <Pressy hapticStyle="none" disabled={!playing} onPress={() => enter(0)} style={styles.tool}>
+              <Txt variant="small" center>⌫ {t.erase}</Txt>
+            </Pressy>
+          </View>
         </>
-      )}
-
-      {s.phase === 'done' && (
-        <ResultCard winner={sudokuWinner(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => ({ ...(x as SudokuState), phase: 'setup', seed: '', progress: {}, solvedBy: null, round: (x as SudokuState).round + 1, updatedAt: new Date().toISOString() }))}>
-          <Txt variant="small" muted center>{s.solvedBy === me ? t.solved : t.lost}</Txt>
-        </ResultCard>
-      )}
-    </View>
+      }
+    >
+      {({ w, h }) => {
+        const cell = Math.floor((Math.min(w, h, 460) - 4) / 9);
+        return (
+          <View style={[styles.board, { width: cell * 9 + 4, height: cell * 9 + 4 }]}>
+            <Scoreboard scores={s.scores} />
+            {local.values.map((v, i) => {
+              const given = puzzle.puzzle[i] !== 0;
+              return (
+                <Cell
+                  key={i}
+                  i={i}
+                  size={cell}
+                  v={v}
+                  nb={local.notes[i]}
+                  given={given}
+                  wrong={s.showMistakes && !given && v !== 0 && v !== puzzle.solution[i]}
+                  look={sel === null ? null : sel === i ? 'sel' : selVal !== 0 && v === selVal ? 'same' : peers(sel, i) ? 'rel' : null}
+                  onPick={pick}
+                />
+              );
+            })}
+            {s.phase === 'done' && (
+              <ResultCard
+                winner={sudokuWinner(s)}
+                me={me}
+                readOnly={readOnly}
+                notes={[s.solvedBy === me ? t.solved : t.lost]}
+                onRematch={() => apply((x) => ({ ...(x as SudokuState), phase: 'setup', seed: '', progress: {}, solvedBy: null, round: (x as SudokuState).round + 1, updatedAt: new Date().toISOString() }))}
+              />
+            )}
+          </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  board: { alignSelf: 'center', direction: 'ltr', borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: colors.textFaint },
-  row: { flexDirection: 'row' },
+  setup: { alignSelf: 'stretch', gap: space.md },
+  board: { flexDirection: 'row', flexWrap: 'wrap', direction: 'ltr', borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: colors.textFaint },
   cell: { alignItems: 'center', justifyContent: 'center', borderColor: colors.textFaint, backgroundColor: 'rgba(255,255,255,0.03)' },
   related: { backgroundColor: 'rgba(255,255,255,0.09)' },
   same: { backgroundColor: 'rgba(255,138,101,0.25)' },
@@ -262,8 +271,10 @@ const styles = StyleSheet.create({
   noteCell: { width: '33.33%', height: '33.33%', alignItems: 'center', justifyContent: 'center' },
   note: { color: colors.textMuted, textAlign: 'center', fontFamily: fonts.regular },
   padRow: { flexDirection: 'row', gap: 4, direction: 'ltr' },
-  num: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surfaceStrong, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  num: { flex: 1, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surfaceStrong, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  numText: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colors.text },
+  numLeft: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 13, color: colors.textMuted },
   numDone: { opacity: 0.3 },
-  tool: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  tool: { flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   toolOn: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.18)' },
 });

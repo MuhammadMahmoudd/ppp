@@ -21,12 +21,12 @@ export function HeatPicker({ value, onChange, maxHeat = 4, disabled }: { value: 
           <Pressy key={h} hapticStyle="select" disabled={locked || disabled} onPress={() => onChange(h)} style={styles.flex} accessibilityLabel={s.heat[h]}>
             {on ? (
               <LinearGradient colors={gradients.heat[h]} style={styles.seg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-                <Txt variant="heading">{HEAT_EMOJI[h]}</Txt>
+                <Txt variant="small">{HEAT_EMOJI[h]}</Txt>
                 <Txt variant="tiny">{s.heat[h]}</Txt>
               </LinearGradient>
             ) : (
               <View style={[styles.seg, styles.off, locked && styles.locked]}>
-                {locked ? <Ionicons name="lock-closed" size={16} color={colors.textFaint} /> : <Txt variant="heading">{HEAT_EMOJI[h]}</Txt>}
+                {locked ? <Ionicons name="lock-closed" size={13} color={colors.textFaint} /> : <Txt variant="small">{HEAT_EMOJI[h]}</Txt>}
                 <Txt variant="tiny" muted>{s.heat[h]}</Txt>
               </View>
             )}
@@ -40,7 +40,7 @@ export function HeatPicker({ value, onChange, maxHeat = 4, disabled }: { value: 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.sm },
   flex: { flex: 1 },
-  seg: { borderRadius: radius.md, alignItems: 'center', paddingVertical: space.sm, minHeight: 58, justifyContent: 'center' },
+  seg: { flexDirection: 'row', gap: 4, borderRadius: radius.md, alignItems: 'center', height: 40, justifyContent: 'center' },
   off: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   locked: { opacity: 0.45 },
 });

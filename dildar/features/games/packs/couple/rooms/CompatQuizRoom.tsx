@@ -11,6 +11,7 @@ import { saveSecret, newSalt } from '../../../secrets';
 import { Scoreboard } from '../../../ui/Scoreboard';
 import { localized, tpl, usePackText } from '../../../packText';
 import type { PackState } from '../../../registry';
+import { Page } from '../../../shell/Stage';
 import type { RoomProps } from '../../../rooms/types';
 import {
   compatBothCommitted, compatCommit, compatDeal, compatMakeCommit, compatNext, compatQuestionId, compatResolved,
@@ -100,7 +101,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
   // ── lobby ────────────────────────────────────────────────────────────────
   if (s.phase === 'lobby') {
     return (
-      <View style={styles.gap}>
+      <Page footer={!readOnly && <Button title={t.start} onPress={() => start(mode)} />}>
         <Glass style={styles.hero}>
           <Txt variant="hero" center>🧩</Txt>
           <Txt variant="body" center muted>{t.intro}</Txt>
@@ -108,8 +109,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
         {spicyActive && (
           <Segment2 value={mode} onChange={(v) => setMode(v as CompatMode)} disabled={readOnly} options={[{ value: 'sweet', label: t.sweet }, { value: 'mixed', label: t.mixed }]} />
         )}
-        {!readOnly && <Button title={t.start} onPress={() => start(mode)} />}
-      </View>
+      </Page>
     );
   }
 
@@ -118,7 +118,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
     const st = compatStats(s);
     const win = s.scores[me] === s.scores[partnerId] ? null : (s.scores[me] ?? 0) > (s.scores[partnerId] ?? 0) ? t.you2 : partnerName;
     return (
-      <View style={styles.gap}>
+      <Page footer={!readOnly && <Button title={t.again} onPress={() => start(s.mode)} />}>
         <Scoreboard scores={s.scores} />
         <Animated.View entering={ZoomIn.springify()}>
           <Glass style={styles.hero}>
@@ -134,8 +134,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
             <Txt center muted variant="small">{win ? tpl(t.winner, { name: win }) : t.draw}</Txt>
           </Glass>
         </Animated.View>
-        {!readOnly && <Button title={t.again} onPress={() => start(s.mode)} />}
-      </View>
+      </Page>
     );
   }
 
@@ -146,7 +145,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
       <Scoreboard scores={s.scores} label={tpl(t.question, { n: s.round, total: s.total })} />
       <Animated.View key={q.id} entering={FadeIn}>
         <Glass style={styles.qCard}>
-          <Txt variant="title" center>{localized(q.text, locale)}</Txt>
+          <Txt variant="heading" center>{localized(q.text, locale)}</Txt>
         </Glass>
       </Animated.View>
     </>
@@ -156,7 +155,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
     const r = s.history[s.round - 1];
     const last = s.round >= s.total;
     return (
-      <View style={styles.gap}>
+      <Page footer={!readOnly && <Button title={last ? t.results : t.next} onPress={() => apply((x) => compatNext(x as CompatState, s.round))} />}>
         {header}
         {r && compatSkipped(r) ? (
           <Txt center muted>{t.skipped}</Txt>
@@ -166,15 +165,14 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
             <ResultCard q={q} uid={partnerId} name={partnerName} other={me} r={r} locale={locale} t={t} delay={200} />
           </>
         ) : null}
-        {!readOnly && <Button title={last ? t.results : t.next} onPress={() => apply((x) => compatNext(x as CompatState, s.round))} />}
-      </View>
+      </Page>
     );
   }
 
   const options = q.options;
   const step = own === null ? 'own' : 'guess';
   return (
-    <View style={styles.gap}>
+    <Page>
       {header}
       {iCommitted ? (
         <Animated.View entering={FadeIn} style={styles.gap}>
@@ -184,7 +182,6 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
         </Animated.View>
       ) : (
         <Animated.View key={step} entering={FadeIn} style={styles.gap}>
-          <Txt variant="small" muted center>{step === 'own' ? t.stepOwn : t.stepGuess}</Txt>
           <Txt variant="heading" center>{step === 'own' ? t.yourAnswer : tpl(t.guessTitleName, { name: partnerName })}</Txt>
           {options.map((o, i) => (
             <OptionBtn
@@ -203,7 +200,7 @@ export function CompatQuizRoom({ sessionId, state, apply, me, partnerId, partner
           )}
         </Animated.View>
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -241,13 +238,13 @@ function ResultCard({ q, uid, name, other, r, locale, t, delay }: {
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  gap: { gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'stretch' },
   flex: { flex: 1 },
   flex2: { flex: 2 },
   hero: { alignItems: 'center', gap: space.sm },
-  pct: { fontSize: 64, lineHeight: 80 },
-  qCard: { minHeight: 110, justifyContent: 'center' },
+  pct: { fontSize: 54, lineHeight: 68 },
+  qCard: { minHeight: 64, paddingVertical: space.md, justifyContent: 'center' },
   mt: { marginTop: space.sm },
   guessRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   badge: { paddingHorizontal: space.md, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1 },

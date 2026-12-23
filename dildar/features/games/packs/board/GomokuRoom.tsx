@@ -3,23 +3,21 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Txt } from '@/components/Txt';
-import { colors, radius, space } from '@/lib/theme';
+import { colors, radius } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
 import { usePackText } from '../../packText';
 import type { RoomProps } from '../../rooms/types';
-import { outcomeFor } from './boardKit';
+import { Stage } from '../../shell/Stage';
 import { gmMove, gmRematch, type GomokuState } from './gomokuLogic';
-import { Hint, MINE, PlayerStrip, ResultBanner, THEIRS, TurnLine, useBoardWidth } from './ui';
+import { Hint, MINE, THEIRS, useBoardShell } from './ui';
 
-export function GomokuRoom({ state, apply, me, partnerId, partnerName, readOnly }: RoomProps<GomokuState>) {
+export function GomokuRoom({ state, apply, me, partnerId, readOnly }: RoomProps<GomokuState>) {
   const t = usePackText({
     ckb: { tap: 'خاڵێک هەڵبژێرە، پاشان دووبارە لێی بدە بۆ دانانی بەرد', place: 'بەرد دابنێ', five: 'پێنج بەرد لە ڕیز ببەیتەوە' },
     en: { tap: 'Tap a spot, then tap again to place your stone', place: 'Place stone', five: 'Get five in a row to win' },
   });
-  const boardW = useBoardWidth(420);
   const size = state.size;
-  const cell = Math.floor((boardW - 2) / size);
-  const side = cell * size + 2;
+  useBoardShell({ me, partnerId, points: state.scores, turn: state.turn, winner: state.winner, readOnly, delayMs: 1300, rematch: () => apply((x) => gmRematch(x)) });
   const myTurn = state.turn === me && !state.winner && !readOnly;
   const [sel, setSel] = useState<number | null>(null);
   const lastSeen = useRef(state.last);
@@ -49,12 +47,17 @@ export function GomokuRoom({ state, apply, me, partnerId, partnerName, readOnly 
   };
   const myCh = state.players.a === me ? '1' : '2';
   const color = (ch: string) => (ch === myCh ? MINE : THEIRS);
-  const stone = cell - 6;
 
   return (
-    <View style={styles.gap}>
-      <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={state.scores} turn={state.winner ? null : state.turn} />
-      <TurnLine turn={state.turn} me={me} partnerName={partnerName} over={!!state.winner} />
+    <Stage
+      footerHeight={54}
+      footer={state.winner ? null : myTurn && sel !== null ? <Button title={t.place} onPress={() => confirm(sel)} /> : <Hint>{myTurn ? t.tap : t.five}</Hint>}
+    >
+      {({ w, h }) => {
+        const cell = Math.floor((Math.min(w, h, 520) - 2) / size);
+        const side = cell * size + 2;
+        const stone = cell - Math.max(3, Math.round(cell * 0.16));
+        return (
       <View style={[styles.board, { width: side, height: side }]}>
         {Array.from({ length: size }, (_, r) => (
           <View key={r} style={styles.row}>
@@ -81,19 +84,13 @@ export function GomokuRoom({ state, apply, me, partnerId, partnerName, readOnly 
           </View>
         ))}
       </View>
-      {state.winner ? (
-        <ResultBanner outcome={outcomeFor(state.winner, me)} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => gmRematch(x))} />
-      ) : myTurn ? (
-        sel !== null ? <Button title={t.place} onPress={() => confirm(sel)} /> : <Hint>{t.tap}</Hint>
-      ) : (
-        <Hint>{t.five}</Hint>
-      )}
-    </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
   board: { alignSelf: 'center', backgroundColor: '#2A1A22', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   row: { flexDirection: 'row' },
   cell: { alignItems: 'center', justifyContent: 'center' },

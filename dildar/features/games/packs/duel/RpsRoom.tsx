@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Glass } from '@/components/Glass';
 import { Pressy } from '@/components/Pressy';
@@ -11,6 +11,7 @@ import { tpl, usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
 import { loadSecret, newSalt, saveSecret } from '../../secrets';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import { Segmented } from '../../ui/Segmented';
 import {
@@ -107,12 +108,32 @@ export function RpsRoom({ sessionId, state, apply, me, partnerId, partnerName, r
   const nameOf = (uid: string) => (uid === me ? c.you : partnerName);
   const label = (p: RpsPick) => t[p];
 
+  const waitingFor = committed && !s.commits[partnerId];
   return (
-    <View style={styles.gap}>
+    <Stage
+      footer={
+        s.phase === 'play' ? (
+          <>
+            <Txt variant="heading" center numberOfLines={1}>{committed ? t.locked : last ? t.nextPick : t.pick}</Txt>
+            <View style={styles.row}>
+              {RPS_PICKS.map((p) => {
+                const on = (mine?.pick ?? null) === p && committed;
+                return (
+                  <Pressy key={p} disabled={readOnly || committed} onPress={() => choose(p)} accessibilityLabel={label(p)} scaleTo={0.9} style={[styles.pad, on && styles.padOn, committed && !on && styles.padOff]}>
+                    <Txt style={styles.padEmoji}>{EMOJI[p]}</Txt>
+                    <Txt variant="small" center>{label(p)}</Txt>
+                  </Pressy>
+                );
+              })}
+            </View>
+          </>
+        ) : null
+      }
+    >
       <Scoreboard scores={s.scores} round={s.phase === 'play' ? s.round : undefined} label={tpl(t.bestOf, { n: s.bestOf })} />
 
       {s.phase === 'setup' && (
-        <Glass style={styles.gap}>
+        <Glass style={styles.setup}>
           <Txt variant="heading" center>{t.pickBest}</Txt>
           <Segmented value={String(bestOf) as '3' | '5' | '7'} disabled={readOnly} onChange={(v) => setBestOf(Number(v) as RpsBestOf)} options={RPS_BEST_OF.map((n) => ({ value: String(n) as '3' | '5' | '7', label: tpl(t.bestOf, { n }) }))} />
           <Txt variant="small" muted center>{tpl(t.needWins, { n: Math.floor(bestOf / 2) + 1 })}</Txt>
@@ -120,63 +141,44 @@ export function RpsRoom({ sessionId, state, apply, me, partnerId, partnerName, r
         </Glass>
       )}
 
-      {last && s.phase !== 'setup' && (
-        <Animated.View key={s.history.length} entering={ZoomIn.springify().damping(11)}>
-          <Glass style={styles.gap}>
-            <Txt variant="tiny" muted center>{t.last}</Txt>
-            <View style={styles.versus}>
-              {[me, partnerId].map((uid) => (
-                <View key={uid} style={[styles.side, last.winner === uid && styles.winSide]}>
-                  <Txt style={styles.big}>{EMOJI[last.picks[uid] ?? 'none']}</Txt>
-                  <Txt variant="small" muted numberOfLines={1}>{nameOf(uid)}</Txt>
-                </View>
-              ))}
-            </View>
-            <Txt variant="heading" center color={last.winner === me ? colors.rose : colors.text}>
-              {last.winner === 'draw' ? t.tie : last.winner === me ? t.youTake : tpl(t.theyTake, { name: partnerName })}
-            </Txt>
-          </Glass>
-        </Animated.View>
-      )}
-
-      {s.phase === 'play' && (
-        <>
-          <Txt variant="heading" center>{committed ? t.locked : last ? t.nextPick : t.pick}</Txt>
-          <View style={styles.row}>
-            {RPS_PICKS.map((p, i) => {
-              const on = (mine?.pick ?? null) === p && committed;
-              return (
-                <Pressy key={p} disabled={readOnly || committed} onPress={() => choose(p)} accessibilityLabel={label(p)} style={[styles.pad, on && styles.padOn, committed && !on && styles.padOff]}>
-                  <Txt style={styles.padEmoji}>{EMOJI[p]}</Txt>
-                  <Txt variant="small" center>{label(p)}</Txt>
-                  <Txt variant="tiny" muted>{i + 1}</Txt>
-                </Pressy>
-              );
-            })}
+      {last && s.phase !== 'setup' ? (
+        <Animated.View key={s.history.length} entering={ZoomIn.springify().damping(11)} style={styles.reveal}>
+          <Txt variant="tiny" muted center>{t.last}</Txt>
+          <View style={styles.versus}>
+            {[me, partnerId].map((uid) => (
+              <View key={uid} style={[styles.side, last.winner === uid && styles.winSide]}>
+                <Txt style={styles.big}>{EMOJI[last.picks[uid] ?? 'none']}</Txt>
+                <Txt variant="small" muted numberOfLines={1}>{nameOf(uid)}</Txt>
+              </View>
+            ))}
           </View>
-          {committed && !s.commits[partnerId] && <Waiting name={partnerName} />}
-          {committed && s.commits[partnerId] && !(s.reveals[me] && s.reveals[partnerId]) && (
-            <Animated.View entering={FadeIn}><Txt variant="small" muted center>…</Txt></Animated.View>
-          )}
-          {!committed && s.commits[partnerId] && <Txt variant="small" color={colors.coral} center>{partnerName} ✓</Txt>}
-        </>
-      )}
-
-      {s.phase === 'done' && (
-        <ResultCard winner={rpsWinner(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => rpsRematch(x as RpsState))} />
-      )}
-    </View>
+          <Txt variant="heading" center color={last.winner === me ? colors.rose : colors.text}>
+            {last.winner === 'draw' ? t.tie : last.winner === me ? t.youTake : tpl(t.theyTake, { name: partnerName })}
+          </Txt>
+        </Animated.View>
+      ) : s.phase === 'play' ? (
+        <Txt style={styles.big} center>✊ ✋ ✌️</Txt>
+      ) : null}
+      {s.phase === 'play' ? (
+        <View style={styles.status}>
+          {waitingFor ? <Waiting name={partnerName} /> : !committed && s.commits[partnerId] ? <Txt variant="small" color={colors.coral} center>{partnerName} ✓</Txt> : null}
+        </View>
+      ) : null}
+      {s.phase === 'done' && <ResultCard winner={rpsWinner(s)} me={me} readOnly={readOnly} onRematch={() => apply((x) => rpsRematch(x as RpsState))} />}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  setup: { alignSelf: 'stretch', gap: space.md },
+  reveal: { alignSelf: 'stretch', gap: space.sm },
+  status: { minHeight: 24, justifyContent: 'center' },
   row: { flexDirection: 'row', gap: space.md },
   versus: { flexDirection: 'row', justifyContent: 'center', gap: space.lg },
   side: { flex: 1, alignItems: 'center', gap: 2, padding: space.md, borderRadius: radius.xl, borderWidth: 1, borderColor: 'transparent' },
   winSide: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.14)' },
   big: { fontSize: 56, lineHeight: 72 },
-  pad: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  pad: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: space.md, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   padOn: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.18)' },
   padOff: { opacity: 0.45 },
   padEmoji: { fontSize: 44, lineHeight: 58 },

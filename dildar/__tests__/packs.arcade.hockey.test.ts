@@ -1,10 +1,10 @@
 import {
-  W, H, PUCK_R, PADDLE_R, GOAL_W, MAX_PUCK_SPEED, WIN_SCORE, COUNTDOWN_S,
+  W, H, PUCK_R, PADDLE_R, GOAL_W, MAX_PUCK_SPEED, MAX_PADDLE_SPEED, WIN_SCORE, COUNTDOWN_S,
   mirror, mirrorNorm, toNorm, fromNorm, viewToWorld, worldToView, clampPaddle, clampView, paddleBounds,
   newWorld, stepPhysics, collidePaddle, capSpeed, movePaddle, newSim, tickSim, type World, type Sim,
 } from '../features/games/packs/arcade/airHockeyPhysics';
 import {
-  encodeSnap, parseSnap, parsePaddle, decodeSnap, pushSnap, sampleSnapshots, eventName, INTERP_DELAY_MS, MAX_EXTRAP_MS, BUFFER_MAX, type Snap,
+  eventName, isAway, newPeer, packetOf, parsePacket, receive, shownPuck, tickPeer, STALE_MS, type Packet, type Peer,
 } from '../features/games/packs/arcade/airHockeyNet';
 import { hockeyInitial, hockeySync, hockeyRematch, hockeyWinner, hockeyScores } from '../features/games/packs/arcade/airHockeyLogic';
 
@@ -124,13 +124,18 @@ describe('air hockey: physics', () => {
   });
   it('paddle velocity is limited', () => {
     const p = movePaddle('host', { x: 0.1, y: 1.2, vx: 0, vy: 0 }, { x: 0.9, y: 1.2 }, 1 / 60);
-    expect(Math.hypot(p.vx, p.vy)).toBeLessThanOrEqual(3.2 + 1e-9);
+    expect(Math.hypot(p.vx, p.vy)).toBeLessThanOrEqual(MAX_PADDLE_SPEED + 1e-9);
   });
   it('is robust to NaN/huge dt and bad inputs', () => {
     const w = world({ vx: 0.3, vy: 0.3 });
     expect(stepPhysics(w, NaN, still).world).toBe(w);
     const r = stepPhysics(w, 10, { host: { x: NaN, y: NaN }, guest: still.guest });
     expect(Number.isFinite(r.world.puck.x + r.world.host.x)).toBe(true);
+  });
+  it('a puck left in a corner rolls back into play', () => {
+    const r = run(world({ x: PUCK_R, y: H - PUCK_R }), 1.5, { host: { x: 0.8, y: 1.2 }, guest: { x: 0.8, y: 0.3 } });
+    expect(r.world.puck.x).toBeGreaterThan(0.2);
+    expect(r.world.puck.y).toBeLessThan(H - 0.2);
   });
   it('is deterministic', () => {
     const a = run(world({ vx: 0.7, vy: -0.9 }), 3);
@@ -197,76 +202,119 @@ describe('air hockey: match flow', () => {
 });
 
 describe('air hockey: netcode', () => {
-  const snapAt = (at: number, q: number, x: number, y: number, vx = 0, vy = 0, extra: Partial<Snap> = {}): Snap => ({
-    at, q, puck: { x, y, vx, vy }, host: { x: 0.5, y: 1.3 }, guest: { x: 0.5, y: 0.3 }, mode: 'play', cd: 0, score: [0, 0], round: 1, paused: false, ...extra,
+  type Opts = { ms: number; jitter?: number; loss?: number; seconds: number; seed?: number; restartGuestAt?: number };
+  /** Two phones with a delayed, jittery line between them; simple players chase the puck. */
+  function match({ ms, jitter = 0, loss = 0, seconds, seed = 7, restartGuestAt }: Opts) {
+    let r = seed;
+    const rnd = () => ((r = (r * 48271) % 2147483647) / 2147483647);
+    const host = newPeer('host', 11, 1, 0, 0);
+    let guest = newPeer('guest', 22, 1, 0, 0);
+    const wire: { at: number; to: 'host' | 'guest'; pk: Packet }[] = [];
+    const goals: string[] = [];
+    const hits = { host: 0, guest: 0 };
+    let maxJump = 0;
+    let bothOwn = 0;
+    let lastArrive = { host: 0, guest: 0 };
+    const send = (from: Peer, to: 'host' | 'guest', now: number) => {
+      const pk = parsePacket(JSON.parse(JSON.stringify(packetOf(from, now))))!;
+      expect(pk).not.toBeNull();
+      if (rnd() < loss) return;
+      const at = Math.max(lastArrive[to], now + ms + rnd() * jitter); // the socket keeps the order
+      lastArrive = { ...lastArrive, [to]: at };
+      wire.push({ at, to, pk });
+    };
+    /** get behind the puck, then strike it towards the other goal; otherwise wait in front of the own goal */
+    const player = (p: Peer, t: number) => {
+      const puck = shownPuck(p);
+      const pad = p.sim.world[p.side];
+      const back = p.side === 'host' ? 1 : -1;
+      const mineHalf = (puck.y - H / 2) * back > -0.05;
+      const wait = { x: W / 2 + Math.sin(t / 370 + p.id) * 0.15, y: H / 2 + back * 0.5 };
+      if ((t + p.id * 210) % 5000 < 2000) return { x: 0.15, y: wait.y }; // not paying attention: that is when goals happen
+      if (!mineHalf) return wait;
+      const behind = (pad.y - puck.y) * back > 0.05 && Math.abs(pad.x - puck.x) < 0.09;
+      return behind ? { x: puck.x + Math.sin(t / 211) * 0.03, y: puck.y - back * 0.1 } : { x: puck.x, y: puck.y + back * 0.2 };
+    };
+    const last: Record<string, { x: number; y: number; g: number }> = {};
+    for (let now = 0, i = 0; now < seconds * 1000; now += 1000 / 60, i++) {
+      if (restartGuestAt && Math.abs(now - restartGuestAt) < 8.4) guest = newPeer('guest', 33, 1, 0, 0);
+      for (const m of wire.splice(0).sort((a, b) => a.at - b.at)) {
+        if (m.at > now) wire.push(m);
+        else if (receive(m.to === 'host' ? host : guest, m.pk, now) && m.to === 'host') goals.push('host');
+      }
+      for (const p of [host, guest]) {
+        const tick = tickPeer(p, now, 1 / 60, player(p, now));
+        if (tick.event === 'paddle') hits[p.side]++;
+        if (tick.goal) goals.push(tick.goal);
+        if (tick.urgent || i % 2 === 0) send(p, p === host ? 'guest' : 'host', now);
+        const sp = shownPuck(p);
+        const total = p.sim.hostScore + p.sim.guestScore;
+        const l = last[p.side];
+        if (l && l.g === total && p.sim.mode === 'play' && !(restartGuestAt && p.side === 'guest')) maxJump = Math.max(maxJump, Math.hypot(sp.x - l.x, sp.y - l.y));
+        last[p.side] = { x: sp.x, y: sp.y, g: total };
+        expect(Number.isFinite(sp.x + sp.y)).toBe(true);
+      }
+      if (host.owner === 'host' && guest.owner === 'guest' && host.sim.mode === 'play' && guest.sim.mode === 'play') bothOwn++;
+    }
+    return { host, guest, goals, hits, maxJump, bothOwn };
+  }
+
+  it.each([
+    { ms: 5, jitter: 0, loss: 0 },
+    { ms: 60, jitter: 20, loss: 0 },
+    { ms: 150, jitter: 60, loss: 0 },
+    { ms: 80, jitter: 40, loss: 0.15 },
+  ])('a match stays in step with $ms ms delay, $jitter ms jitter, $loss loss', (o) => {
+    const m = match({ ...o, seconds: 90 });
+    console.log(o.ms, m.goals.join(), JSON.stringify(m.hits), m.maxJump);
+    expect(m.goals.length).toBeGreaterThan(0);
+    expect(m.hits.host).toBeGreaterThan(2);
+    expect(m.hits.guest).toBeGreaterThan(2); // the guest really plays, not only the host
+    // every goal is counted exactly once, and both agree on the score
+    expect(m.goals.length).toBe(m.host.sim.hostScore + m.host.sim.guestScore);
+    expect(Math.abs(m.guest.sim.goals - m.host.sim.goals)).toBeLessThanOrEqual(1);
+    // the puck never teleports on either screen (it can cross about 0.035 per frame at full speed)
+    expect(m.maxJump).toBeLessThan(0.16);
   });
-  it('snapshot encodes and decodes within rounding error', () => {
-    const sim: Sim = { ...newSim(2, 1), mode: 'play', world: world({ x: 0.3, y: 1.1, vx: 0.5, vy: -0.7 }) };
-    const w = parseSnap(JSON.parse(JSON.stringify(encodeSnap(sim, 9, 2, false))));
-    expect(w).not.toBeNull();
-    const d = decodeSnap(w!, 1000);
-    expect(d.puck.x).toBeCloseTo(0.3, 3);
-    expect(d.puck.y).toBeCloseTo(1.1, 3);
-    expect(d.puck.vx).toBeCloseTo(0.5, 2);
-    expect(d.mode).toBe('play');
-    expect(d.score).toEqual([2, 1]);
-    expect(d.round).toBe(2);
+  it('one phone owns the puck at a time', () => {
+    expect(match({ ms: 60, jitter: 20, seconds: 60 }).bothOwn).toBe(0);
   });
-  it('rejects malformed payloads', () => {
-    expect(parseSnap({})).toBeNull();
-    expect(parseSnap({ q: 1, p: [1, 2, 3], h: [0, 0], g: [0, 0], m: 0, c: 0, s: [0, 0], r: 1 })).toBeNull();
-    expect(parseSnap({ q: 1, p: [1, 2, 3, NaN], h: [0, 0], g: [0, 0], m: 0, c: 0, s: [0, 0], r: 1 })).toBeNull();
-    expect(parseSnap({ q: 1, p: [1, 2, 3, 4], h: [0, 0], g: [0, 0], m: 7, c: 0, s: [0, 0], r: 1 })).toBeNull();
-    expect(parsePaddle({ q: 1, x: 'a', y: 2 })).toBeNull();
-    expect(parsePaddle({ q: 1, x: 5, y: -3 })).toEqual({ q: 1, x: 1, y: 0 });
+  it('a guest that reloads mid-game gets back into the same match', () => {
+    const m = match({ ms: 60, seconds: 40, restartGuestAt: 12000 });
+    expect(m.guest.epoch).toBeGreaterThan(0);
+    expect(Math.abs(m.guest.epoch - m.host.epoch)).toBeLessThanOrEqual(1);
+    expect(m.hits.guest).toBeGreaterThan(2);
+  });
+  it('pauses without the partner and continues with a short countdown', () => {
+    const p = newPeer('host', 1, 1, 0, 0);
+    const g = newPeer('guest', 2, 1, 0, 0);
+    receive(g, packetOf(p, 0), 0);
+    receive(p, packetOf(g, 0), 0);
+    tickPeer(p, 5, 1 / 60, { x: 0.1, y: 1.5 });
+    p.sim = { ...p.sim, mode: 'play' };
+    tickPeer(p, 10, 1 / 60, { x: 0.1, y: 1.5 });
+    expect(p.sim.mode).toBe('play');
+    const before = p.sim.world.puck;
+    expect(isAway(p, STALE_MS + 1)).toBe(true);
+    tickPeer(p, STALE_MS + 1, 1 / 60, { x: 0.1, y: 1.5 });
+    expect(p.sim.world.puck).toEqual(before);
+    receive(p, packetOf(g, 5000), 5000);
+    tickPeer(p, 5001, 1 / 60, { x: 0.1, y: 1.5 });
+    expect(p.sim.mode).toBe('countdown');
+  });
+  it('rejects malformed payloads and other rounds', () => {
+    const good = packetOf(newPeer('guest', 2, 1, 0, 0), 0) as unknown as Record<string, unknown>;
+    expect(parsePacket(good)).not.toBeNull();
+    expect(parsePacket({})).toBeNull();
+    expect(parsePacket({ ...good, p: [1, 2, 3] })).toBeNull();
+    expect(parsePacket({ ...good, p: [1, 2, 3, NaN] })).toBeNull();
+    expect(parsePacket({ ...good, m: 7 })).toBeNull();
+    const h = newPeer('host', 1, 2, 0, 0);
+    receive(h, parsePacket(good)!, 10);
+    expect(isAway(h, 10)).toBe(true);
   });
   it('event names are namespaced by session', () => {
-    expect(eventName('abc', 'snap')).toBe('arcade:abc:snap');
-    expect(eventName('abc', 'paddle')).not.toBe(eventName('xyz', 'paddle'));
-  });
-  it('buffer drops duplicates/out-of-order, caps size, resets on a new round', () => {
-    let b: Snap[] = [];
-    b = pushSnap(b, snapAt(0, 1, 0.5, 0.8));
-    b = pushSnap(b, snapAt(33, 2, 0.5, 0.8));
-    expect(pushSnap(b, snapAt(40, 2, 0.5, 0.8))).toBe(b);
-    expect(pushSnap(b, snapAt(40, 1, 0.5, 0.8))).toBe(b);
-    for (let i = 3; i < 40; i++) b = pushSnap(b, snapAt(i * 33, i, 0.5, 0.8));
-    expect(b.length).toBe(BUFFER_MAX);
-    b = pushSnap(b, snapAt(5000, 1, 0.5, 0.8, 0, 0, { round: 2 }));
-    expect(b.length).toBe(1);
-  });
-  it('interpolates linearly between snapshots', () => {
-    const b = [snapAt(0, 1, 0.2, 0.4), snapAt(100, 2, 0.4, 0.6)];
-    const s = sampleSnapshots(b, 25)!;
-    expect(s.puck.x).toBeCloseTo(0.25);
-    expect(s.puck.y).toBeCloseTo(0.45);
-    expect(s.extrapolated).toBe(false);
-  });
-  it('picks the right pair in a longer buffer', () => {
-    const b = [snapAt(0, 1, 0.1, 0.5), snapAt(100, 2, 0.2, 0.5), snapAt(200, 3, 0.4, 0.5)];
-    expect(sampleSnapshots(b, 150)!.puck.x).toBeCloseTo(0.3);
-    expect(sampleSnapshots(b, 50)!.puck.x).toBeCloseTo(0.15);
-  });
-  it('clamps before the first snapshot and handles empty', () => {
-    expect(sampleSnapshots([], 5)).toBeNull();
-    expect(sampleSnapshots([snapAt(100, 1, 0.3, 0.4)], 0)!.puck.x).toBe(0.3);
-  });
-  it('extrapolates by velocity, capped, then holds; frozen when not playing/paused', () => {
-    const b = [snapAt(0, 1, 0.5, 0.8, 0, -1)];
-    const s1 = sampleSnapshots(b, 100)!;
-    expect(s1.extrapolated).toBe(true);
-    expect(s1.puck.y).toBeCloseTo(0.7);
-    const s2 = sampleSnapshots(b, 5000)!;
-    expect(s2.puck.y).toBeCloseTo(0.8 - MAX_EXTRAP_MS / 1000);
-    expect(sampleSnapshots([snapAt(0, 1, 0.5, 0.8, 0, -1, { paused: true })], 100)!.puck.y).toBe(0.8);
-    expect(sampleSnapshots([snapAt(0, 1, 0.5, 0.8, 0, -1, { mode: 'countdown' })], 100)!.puck.y).toBe(0.8);
-  });
-  it('does not tween a reset puck across the table', () => {
-    const b = [snapAt(0, 1, 0.5, 0.05), snapAt(100, 2, 0.5, 1.0, 0, 0, { mode: 'countdown' })];
-    expect(sampleSnapshots(b, 50)!.puck.y).toBe(1.0);
-  });
-  it('interpolation delay is small enough to feel live', () => {
-    expect(INTERP_DELAY_MS).toBeLessThanOrEqual(120);
+    expect(eventName('abc')).not.toBe(eventName('xyz'));
   });
 });
 

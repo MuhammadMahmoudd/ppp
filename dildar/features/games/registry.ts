@@ -62,6 +62,8 @@ export type GameDef = {
   summary?: (state: PackState, me: string, locale: Locale) => string;
   /** uid of the winner, 'draw', or null while undecided. Feeds the scoreboard and trophies. */
   winner?: (state: PackState) => string | 'draw' | null;
+  /** rounds won per player, for games that play several rounds in one session */
+  tally?: (state: PackState) => Record<string, number> | undefined;
 };
 
 export const PACK_DEFS: GameDef[] = [...boardDefs, ...coupleDefs, ...duelDefs, ...arcadeDefs];

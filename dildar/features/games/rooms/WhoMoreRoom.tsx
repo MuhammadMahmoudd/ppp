@@ -17,6 +17,8 @@ import { whoBothCommitted, whoCommit, whoDraw, whoResult, whoReveal, whoSetPool,
 import { loadSecret, newSalt, saveSecret } from '../secrets';
 import { Segmented } from '../ui/Segmented';
 import { Scoreboard } from '../ui/Scoreboard';
+import { Page } from '../shell/Stage';
+import { Intro } from '../ui/Intro';
 import type { RoomProps } from './types';
 
 type Secret = { pick: string; salt: string };
@@ -57,7 +59,7 @@ export function WhoMoreRoom({ sessionId, state, apply, me, partnerId, partnerNam
   const result = whoResult(state);
   const iCommitted = !!state.commits[me];
 
-  const Person = ({ uid, name, profile }: { uid: string; name: string; profile: typeof myProfile }) => {
+  const person = (uid: string, name: string, profile: typeof myProfile) => {
     const mineHere = (result.complete ? result.picks[me] : mine?.pick) === uid;
     const theirsHere = result.complete && result.picks[partnerId] === uid;
     return (
@@ -73,8 +75,26 @@ export function WhoMoreRoom({ sessionId, state, apply, me, partnerId, partnerNam
   };
 
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        <View style={styles.foot}>
+      {q && !result.complete && !iCommitted && !readOnly && <Txt center muted>{s.games.who.pick}</Txt>}
+      {q && !result.complete && iCommitted && (
+        <Animated.View entering={FadeIn}>
+          <Txt center>{s.games.who.locked}</Txt>
+          {!state.commits[partnerId] && <Txt center muted variant="small">{fmt(s.games.who.waiting, { name: partnerName })}</Txt>}
+        </Animated.View>
+      )}
+      {!readOnly && (!q || result.complete) && (
+        promptPool('who_more', pool, spicyActive).length ? (
+          <Button title={s.games.who.draw} onPress={() => apply((x) => whoDraw(x, promptPool('who_more', pool, spicyActive), secureRandomInt))} />
+        ) : null
+      )}
+        </View>
+      }
+    >
       <Scoreboard scores={state.scores} round={state.round} label={fmt(s.games.who.matches, { n: state.matches })} />
+      {!q ? <Intro game="who_more" emoji="👉" /> : null}
       {spicyActive && (
         <Segmented
           value={pool}
@@ -93,16 +113,9 @@ export function WhoMoreRoom({ sessionId, state, apply, me, partnerId, partnerNam
 
       {q && (
         <View style={styles.row}>
-          <Person uid={me} name={myProfile?.display_name || s.common.you} profile={myProfile} />
-          <Person uid={partnerId} name={partnerName} profile={partner} />
+          {person(me, myProfile?.display_name || s.common.you, myProfile)}
+          {person(partnerId, partnerName, partner)}
         </View>
-      )}
-      {q && !result.complete && !iCommitted && !readOnly && <Txt center muted>{s.games.who.pick}</Txt>}
-      {q && !result.complete && iCommitted && (
-        <Animated.View entering={FadeIn}>
-          <Txt center>{s.games.who.locked}</Txt>
-          {!state.commits[partnerId] && <Txt center muted variant="small">{fmt(s.games.who.waiting, { name: partnerName })}</Txt>}
-        </Animated.View>
       )}
       {result.complete && (
         <Animated.View entering={ZoomIn.springify()}>
@@ -111,20 +124,16 @@ export function WhoMoreRoom({ sessionId, state, apply, me, partnerId, partnerNam
           </Txt>
         </Animated.View>
       )}
-      {!readOnly && (!q || result.complete) && (
-        promptPool('who_more', pool, spicyActive).length ? (
-          <Button title={s.games.who.draw} onPress={() => apply((x) => whoDraw(x, promptPool('who_more', pool, spicyActive), secureRandomInt))} />
-        ) : null
-      )}
-    </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
-  card: { minHeight: 130, justifyContent: 'center' },
-  person: { flex: 1, alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  card: { minHeight: 110, justifyContent: 'center' },
+  person: { flex: 1, alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   personMine: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.14)' },
+  foot: { minHeight: 54, justifyContent: 'center' },
   who: { minHeight: 16, alignItems: 'center' },
 });

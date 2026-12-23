@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 const local = args.includes('--local');
+const persist = args.find((a) => a.startsWith('--persist-to='))?.split('=')[1]; // separate local databases for the parallel tests
 const reset = args.includes('--reset');
 const names = args.filter((a) => !a.startsWith('--'));
 const password = process.env.DILDAR_PASSWORD;
@@ -52,7 +53,7 @@ const dir = mkdtempSync(join(tmpdir(), 'dildar-seed-'));
 const file = join(dir, 'seed.sql');
 writeFileSync(file, stmts.join('\n'));
 try {
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'dildar', local ? '--local' : '--remote', '--yes', '--file', file], { stdio: 'inherit' });
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'dildar', local ? '--local' : '--remote', ...(local && persist ? ['--persist-to', persist] : []), '--yes', '--file', file], { stdio: 'inherit' });
   console.log(`\n${reset ? 'Password changed for' : 'Created'} ${names.length} account(s): ${names.map((n) => n.trim().toLowerCase()).join(', ')}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });

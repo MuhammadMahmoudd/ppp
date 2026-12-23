@@ -67,7 +67,12 @@ export function outcomeFor(
   me: string,
   partner: string,
   defWinner?: string | 'draw' | null,
+  /** rounds won in this session; decides once more than one round was played */
+  tally?: Record<string, number>,
 ): { outcome: Outcome; me: number; them: number } {
+  const rm = tally?.[me] ?? 0;
+  const rt = tally?.[partner] ?? 0;
+  if (rm + rt > 1) return { outcome: rm > rt ? 'win' : rm < rt ? 'loss' : 'draw', me: rm, them: rt };
   const mine = state.scores?.[me] ?? 0;
   const theirs = state.scores?.[partner] ?? 0;
   let outcome: Outcome;

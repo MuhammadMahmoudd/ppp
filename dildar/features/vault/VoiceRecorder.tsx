@@ -73,7 +73,7 @@ export function VoiceRecorder({ visible, onClose, onDone }: { visible: boolean; 
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: space.xl },
-  card: { gap: space.lg, alignItems: 'stretch' },
+  card: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: space.lg, alignItems: 'stretch' },
   mic: { alignSelf: 'center', width: 96, height: 96, borderRadius: 48, backgroundColor: colors.surfaceStrong, alignItems: 'center', justifyContent: 'center' },
   micOn: { backgroundColor: colors.accent },
 });

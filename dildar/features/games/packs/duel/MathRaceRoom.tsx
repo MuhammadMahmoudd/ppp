@@ -11,10 +11,11 @@ import { newSeed } from '../../packKit';
 import { tpl, usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import { Segmented } from '../../ui/Segmented';
 import { MATH_LEVELS, MATH_QUESTIONS, genQuestions, mathAnswer, mathForce, mathStart, mathWinner, parseAnswer, type MathLevel, type MathState } from './mathLogic';
-import { ResultCard, Waiting, fmtMs, ltr, useCommon, useKeys, useNow } from './ui';
+import { ResultCard, fmtMs, ltr, useCommon, useKeys, useNow } from './ui';
 
 const text = {
   ckb: {
@@ -155,92 +156,100 @@ export function MathRaceRoom({ state, apply, me, partnerId, partnerName, readOnl
   const stuck = iAnswered && !theyAnswered && mineAt.current?.q === s.q && now - mineAt.current.t > FORCE_AFTER_MS;
   const nameOf = (uid: string) => (uid === me ? c.you : partnerName);
 
-  return (
-    <View style={styles.gap}>
-      <Scoreboard scores={s.scores} label={s.phase === 'play' ? tpl(t.question, { n: Math.min(s.q + 1, MATH_QUESTIONS), total: MATH_QUESTIONS }) : undefined} />
+  const board = <Scoreboard scores={s.scores} label={s.phase === 'play' ? tpl(t.question, { n: Math.min(s.q + 1, MATH_QUESTIONS), total: MATH_QUESTIONS }) : undefined} />;
 
-      {s.phase === 'setup' && (
-        <Glass style={styles.gap}>
+  if (s.phase === 'setup') {
+    return (
+      <Stage>
+        {board}
+        <Glass style={styles.setup}>
           <Txt variant="heading" center>{t.pickLevel}</Txt>
           <Segmented value={String(level) as '1' | '2' | '3'} disabled={readOnly} onChange={(v) => setLevel(Number(v) as MathLevel)} options={MATH_LEVELS.map((l) => ({ value: String(l) as '1' | '2' | '3', label: t.levels[l] }))} />
           <Txt variant="small" muted center>{t.intro}</Txt>
           {!readOnly && <Button title={c.start} onPress={() => { haptic.success(); apply((x) => mathStart(x as MathState, level, newSeed(), Date.now())); }} />}
         </Glass>
-      )}
+      </Stage>
+    );
+  }
 
-      {showResult && last && (
-        <Animated.View key={`r${s.history.length}`} entering={ZoomIn.springify().damping(12)}>
-          <Glass style={styles.res}>
-            <Txt variant="heading" center color={last.winner === me ? colors.rose : colors.text}>
-              {last.winner === me ? t.youPoint : last.winner === partnerId ? tpl(t.theyPoint, { name: partnerName }) : last.winner === 'draw' ? t.tie : t.none}
-            </Txt>
-            <View style={styles.times}>
-              {[me, partnerId].map((uid) => (
-                <Txt key={uid} variant="small" muted style={ltr}>{nameOf(uid)}: {(last.ms[uid] ?? -1) >= 0 ? fmtMs(last.ms[uid]) : '—'}</Txt>
-              ))}
-            </View>
-            {questions[last.q] && <Txt variant="tiny" muted center>{questions[last.q].text} = {questions[last.q].answer}</Txt>}
-          </Glass>
+  // the keypad never leaves its place: between questions it only dims
+  const canType = visible && !iAnswered && !readOnly;
+  return (
+    <Stage
+      footer={
+        <>
+          <View style={[styles.pad, !canType && styles.padOff]}>
+            {[0, 1, 2, 3].map((r) => (
+              <View key={r} style={styles.padRow}>
+                {KEYS.slice(r * 3, r * 3 + 3).map((k) => (
+                  <Pressy key={k} hapticStyle="select" disabled={!canType} onPress={() => press(k)} accessibilityLabel={k} style={[styles.key, k === 'ok' && styles.keyOk]}>
+                    <Txt style={[styles.keyText, ltr]}>{k === 'del' ? '⌫' : k === 'ok' ? '✓' : k}</Txt>
+                  </Pressy>
+                ))}
+              </View>
+            ))}
+          </View>
+          {stuck && !readOnly ? (
+            <Button title={tpl(t.cont, { name: partnerName })} variant="glass" small onPress={() => { const qi = s.q; apply((x) => mathForce(x as MathState, partnerId, qi, Date.now())); }} />
+          ) : (
+            <Button title={t.skip} variant="ghost" small disabled={!canType} onPress={() => submit(-1)} />
+          )}
+        </>
+      }
+    >
+      {board}
+      {visible && q ? (
+        <View style={styles.middle}>
+          <Txt style={[styles.question, ltr]}>{q.text}</Txt>
+          <Animated.View style={shakeStyle}>
+            <Txt style={[styles.input, ltr, wrong && { color: colors.danger }, iAnswered && { color: colors.success }]}>{iAnswered ? String(q.answer) : input || ' '}</Txt>
+          </Animated.View>
+          <Txt variant="small" center color={wrong ? colors.danger : iAnswered ? colors.success : colors.coral}>
+            {wrong ? t.wrong : iAnswered ? (theyAnswered ? t.answered : tpl(c.waiting, { name: partnerName })) : theyAnswered ? `${partnerName} ✓` : ' '}
+          </Txt>
+        </View>
+      ) : showResult && last ? (
+        <Animated.View key={`r${s.history.length}`} entering={ZoomIn.springify().damping(12)} style={styles.middle}>
+          <Txt variant="title" center color={last.winner === me ? colors.rose : colors.text}>
+            {last.winner === me ? t.youPoint : last.winner === partnerId ? tpl(t.theyPoint, { name: partnerName }) : last.winner === 'draw' ? t.tie : t.none}
+          </Txt>
+          {questions[last.q] && <Txt variant="heading" style={ltr}>{questions[last.q].text} = {questions[last.q].answer}</Txt>}
+          <View style={styles.times}>
+            {[me, partnerId].map((uid) => (
+              <Txt key={uid} variant="small" muted style={ltr}>{nameOf(uid)}: {(last.ms[uid] ?? -1) >= 0 ? fmtMs(last.ms[uid]) : '—'}</Txt>
+            ))}
+          </View>
         </Animated.View>
-      )}
-
-      {s.phase === 'play' && !visible && (
-        <Animated.View entering={FadeIn}>
+      ) : (
+        <Animated.View entering={FadeIn} style={styles.middle}>
           <Txt variant="small" muted center>{t.getReady}</Txt>
           {secsToGo > 0 && <Txt style={styles.count} center>{secsToGo}</Txt>}
         </Animated.View>
       )}
-
-      {s.phase === 'play' && visible && q && (
-        <>
-          <Glass style={styles.qcard}>
-            <Txt style={[styles.question, ltr]}>{q.text}</Txt>
-            <Animated.View style={shakeStyle}>
-              <Txt style={[styles.input, ltr, wrong && { color: colors.danger }, iAnswered && { color: colors.success }]}>{iAnswered ? String(q.answer) : input || ' '}</Txt>
-            </Animated.View>
-            {wrong && <Txt variant="small" center color={colors.danger}>{t.wrong}</Txt>}
-            {iAnswered && <Txt variant="small" center color={colors.success}>{t.answered}</Txt>}
-          </Glass>
-          {iAnswered ? (
-            !theyAnswered ? <Waiting name={partnerName} /> : null
-          ) : (
-            <View style={styles.pad}>
-              {[0, 1, 2, 3].map((r) => (
-                <View key={r} style={styles.padRow}>
-                  {KEYS.slice(r * 3, r * 3 + 3).map((k) => (
-                    <Pressy key={k} hapticStyle="select" disabled={readOnly} onPress={() => press(k)} style={[styles.key, k === 'ok' && styles.keyOk]}>
-                      <Txt variant="title" center style={ltr}>{k === 'del' ? '⌫' : k === 'ok' ? '✓' : k}</Txt>
-                    </Pressy>
-                  ))}
-                </View>
-              ))}
-              {theyAnswered && <Txt variant="small" color={colors.coral} center>{partnerName} ✓</Txt>}
-              {!readOnly && <Button title={t.skip} variant="ghost" small onPress={() => submit(-1)} />}
-            </View>
-          )}
-          {stuck && !readOnly && <Button title={tpl(t.cont, { name: partnerName })} variant="glass" small onPress={() => { const qi = s.q; apply((x) => mathForce(x as MathState, partnerId, qi, Date.now())); }} />}
-        </>
-      )}
-
       {s.phase === 'done' && (
-        <ResultCard winner={mathWinner(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => ({ ...(x as MathState), phase: 'setup', scores: { [s.players.a]: 0, [s.players.b]: 0 }, history: [], answers: {}, q: 0, round: 1, updatedAt: new Date().toISOString() }))}>
-          <Txt variant="small" muted center>{t.final}</Txt>
-        </ResultCard>
+        <ResultCard
+          winner={mathWinner(s)}
+          me={me}
+          readOnly={readOnly}
+          notes={[t.final]}
+          onRematch={() => apply((x) => ({ ...(x as MathState), phase: 'setup', scores: { [s.players.a]: 0, [s.players.b]: 0 }, history: [], answers: {}, q: 0, round: 1, updatedAt: new Date().toISOString() }))}
+        />
       )}
-    </View>
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  res: { alignItems: 'center', gap: space.xs },
+  setup: { alignSelf: 'stretch', gap: space.md },
+  middle: { alignItems: 'center', gap: space.sm },
   times: { flexDirection: 'row', gap: space.lg, flexWrap: 'wrap', justifyContent: 'center' },
   count: { fontSize: 72, lineHeight: 88, fontFamily: 'IBMPlexSansArabic_700Bold', color: colors.rose },
-  qcard: { alignItems: 'center', gap: space.sm },
   question: { fontSize: 46, lineHeight: 60, fontFamily: 'IBMPlexSansArabic_700Bold', color: colors.text },
-  input: { fontSize: 38, lineHeight: 50, minWidth: 140, minHeight: 56, fontFamily: 'IBMPlexSansArabic_600SemiBold', color: colors.rose, borderBottomWidth: 2, borderColor: colors.border },
-  pad: { gap: space.sm },
-  padRow: { flexDirection: 'row', gap: space.sm },
-  key: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, backgroundColor: colors.surfaceStrong, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  input: { fontSize: 38, lineHeight: 50, minWidth: 140, minHeight: 50, fontFamily: 'IBMPlexSansArabic_600SemiBold', color: colors.rose, borderBottomWidth: 2, borderColor: colors.border },
+  pad: { gap: 6, direction: 'ltr' },
+  padOff: { opacity: 0.4 },
+  padRow: { flexDirection: 'row', gap: 6 },
+  keyText: { fontSize: 24, lineHeight: 32, fontFamily: 'IBMPlexSansArabic_600SemiBold', color: colors.text },
+  key: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, backgroundColor: colors.surfaceStrong, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   keyOk: { backgroundColor: colors.accent },
 });

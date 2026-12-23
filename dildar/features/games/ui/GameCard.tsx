@@ -19,6 +19,7 @@ export const GameCard = memo(function GameCard({ info, onOpen, onToggleFav, favL
         onToggleFav(info.type);
       }}
       accessibilityLabel={info.title}
+      testID={`game-card-${info.type}`}
     >
       <View style={styles.card}>
         <LinearGradient

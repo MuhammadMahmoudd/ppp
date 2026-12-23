@@ -13,6 +13,7 @@ import { saveSecret, newSalt } from '../../../secrets';
 import { Scoreboard } from '../../../ui/Scoreboard';
 import { localized, tpl, usePackText } from '../../../packText';
 import type { PackState } from '../../../registry';
+import { Page } from '../../../shell/Stage';
 import type { RoomProps } from '../../../rooms/types';
 import {
   cleanSentence, REACTIONS, SENTENCE_MAX, sentenceBothCommitted, sentenceBothRevealed, sentenceCommit, sentenceDraw,
@@ -99,15 +100,14 @@ export function FinishSentenceRoom({ sessionId, state, apply, me, partnerId, par
 
   if (!s.sid || !starter) {
     return (
-      <View style={styles.gap}>
+      <Page footer={!readOnly && <Button title={t.start} onPress={() => draw(mode)} />}>
         <Scoreboard scores={s.scores} />
         <Glass style={styles.center}>
           <Txt variant="hero" center>✍️</Txt>
           <Txt center muted>{t.intro}</Txt>
         </Glass>
         {spicyActive && <Segment2 value={mode} onChange={(v) => setMode(v as SentenceMode)} disabled={readOnly} options={[{ value: 'sweet', label: t.sweet }, { value: 'mixed', label: t.mixed }]} />}
-        {!readOnly && <Button title={t.start} onPress={() => draw(mode)} />}
-      </View>
+      </Page>
     );
   }
 
@@ -124,7 +124,7 @@ export function FinishSentenceRoom({ sessionId, state, apply, me, partnerId, par
 
   if (!bothRevealed) {
     return (
-      <View style={styles.gap}>
+      <Page>
         {card}
         {iCommitted ? (
           <Animated.View entering={FadeIn} style={styles.gap}>
@@ -147,7 +147,7 @@ export function FinishSentenceRoom({ sessionId, state, apply, me, partnerId, par
             <Button title={t.send} disabled={!cleanSentence(text)} onPress={send} />
           </View>
         )}
-      </View>
+      </Page>
     );
   }
 
@@ -183,15 +183,14 @@ export function FinishSentenceRoom({ sessionId, state, apply, me, partnerId, par
   };
 
   return (
-    <View style={styles.gap}>
+    <Page footer={!readOnly && <Button title={t.next} onPress={() => draw(s.mode)} />}>
       {card}
       <View style={styles.row}>
         {answer(me, t.you, 0)}
         {answer(partnerId, partnerName, 150)}
       </View>
       <Txt variant="tiny" muted center>{t.react}</Txt>
-      {!readOnly && <Button title={t.next} onPress={() => draw(s.mode)} />}
-    </View>
+    </Page>
   );
 }
 
@@ -200,9 +199,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   col: { flex: 1, gap: space.sm },
-  starter: { minHeight: 110, justifyContent: 'center' },
+  starter: { minHeight: 80, justifyContent: 'center' },
   answer: { gap: space.xs, minHeight: 110 },
-  input: { minHeight: 110 },
+  input: { minHeight: 84 },
   counter: { alignSelf: 'flex-end' },
   reactRow: { flexDirection: 'row', gap: space.xs, justifyContent: 'center', minHeight: 44, alignItems: 'center' },
   react: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

@@ -7,7 +7,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useFrame } from '@/components/AppFrame';
 import Svg, { Path } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
@@ -26,6 +25,7 @@ import { dgClear, dgFinish, dgGuess, dgNext, dgPick, dgStroke, dgUndo, isGuessMa
 import { DRAW_WORDS } from '../drawWords';
 import { loadSecret, newSalt, saveSecret } from '../secrets';
 import { Scoreboard } from '../ui/Scoreboard';
+import { Stage } from '../shell/Stage';
 import type { RoomProps } from './types';
 
 const PEN_COLORS = ['#F7EEF0', '#FF4D6D', '#FFC861', '#5BD6A0', '#8FD3FF'];
@@ -55,9 +55,7 @@ function Canvas({ size, strokes, live }: { size: number; strokes: Stroke[]; live
 export function DrawGuessRoom({ sessionId, state, apply, me, partnerName, locale, readOnly }: RoomProps<DrawState>) {
   const s = useStrings();
   const { sharedKey } = useSession();
-  const { width, height } = useFrame();
-  // leave room for the header, scoreboard, word and tools so the drawer can always reach them
-  const size = Math.max(220, Math.min(width - space.lg * 2, 380, height - 460));
+  const [size, setSize] = useState(300); // the canvas takes all the space left between the word and the tools
   const iAmDrawer = state.drawer === me;
   const slot = `dg.${state.round}`;
   const [secret, setSecret] = useState<Secret | null>(null);
@@ -169,109 +167,108 @@ export function DrawGuessRoom({ sessionId, state, apply, me, partnerName, locale
     setText('');
   };
 
+  const drawing = state.phase === 'drawing';
   return (
-    <View style={styles.gap}>
-      <Scoreboard scores={state.scores} turn={state.drawer} round={state.round} label={s.games.draw.coop} />
-
-      {state.phase === 'pick' && (
-        iAmDrawer && !readOnly ? (
-          <View style={styles.gap}>
-            <Txt variant="heading" center>{s.games.draw.pickTitle}</Txt>
-            <Button title={s.games.draw.pickBtn} onPress={pickWord} />
-          </View>
-        ) : (
-          <Txt center muted>{s.games.draw.waitingWord}</Txt>
-        )
-      )}
-
-      {state.phase !== 'pick' && (
-        <View style={styles.gap}>
-          {iAmDrawer && word && state.phase === 'drawing' && (
-            <Animated.View entering={FadeIn} style={styles.gap}>
-              <Txt variant="title" center color={colors.rose}>{fmt(s.games.draw.yourWord, { word: textOf(word.text, locale) })}</Txt>
-              {!state.strokes.length && !state.guesses.length && !readOnly && <Button title={s.games.draw.changeWord} variant="ghost" small onPress={pickWord} />}
+    <Stage
+      top={
+        <>
+          <Scoreboard scores={state.scores} turn={state.drawer} round={state.round} label={s.games.draw.coop} />
+          {drawing && iAmDrawer && word ? (
+            <Animated.View entering={FadeIn} style={styles.word}>
+              <Txt variant="heading" center color={colors.rose} numberOfLines={1}>{fmt(s.games.draw.yourWord, { word: textOf(word.text, locale) })}</Txt>
+              {!state.strokes.length && !state.guesses.length && !readOnly && (
+                <Pressy onPress={pickWord} accessibilityLabel={s.games.draw.changeWord} style={styles.swap}><Txt variant="small">🔄</Txt></Pressy>
+              )}
             </Animated.View>
-          )}
-          {!iAmDrawer && state.phase === 'drawing' && (
-            <Txt center muted>
-              {fmt(s.games.draw.theyDraw, { name: partnerName })}{state.wordLength ? ` · ${fmt(s.games.draw.letters, { n: state.wordLength })}` : ''}
+          ) : drawing && !iAmDrawer ? (
+            <Txt variant="small" center muted numberOfLines={1}>
+              {`${fmt(s.games.draw.theyDraw, { name: partnerName })}${state.wordLength ? ` · ${fmt(s.games.draw.letters, { n: state.wordLength })}` : ''}`}
             </Txt>
-          )}
-
+          ) : null}
+        </>
+      }
+      footer={
+        readOnly ? null : state.phase === 'pick' ? (
+          iAmDrawer ? <Button title={s.games.draw.pickBtn} onPress={pickWord} /> : null
+        ) : state.phase === 'done' ? (
+          <Button title={s.games.draw.next} onPress={() => apply((x) => dgNext(x))} />
+        ) : iAmDrawer ? (
+          <>
+            {lastGuess ? (
+              <View style={styles.row}>
+                <Txt style={styles.flex} variant="small" muted numberOfLines={1}>{fmt(s.games.draw.judge, { name: partnerName, guess: lastGuess })}</Txt>
+                <Button title={s.games.draw.gotIt} small onPress={() => finish(true)} />
+              </View>
+            ) : null}
+            <View style={styles.tools}>
+              {PEN_COLORS.map((c, i) => (
+                <Pressy key={c} hapticStyle="select" hitSlop={6} onPress={() => setColor(i)} style={[styles.swatch, { backgroundColor: c }, color === i && styles.swatchOn]} accessibilityLabel={c} />
+              ))}
+              {PEN_WIDTHS.map((w, i) => (
+                <Pressy key={w} hapticStyle="select" hitSlop={4} onPress={() => setPen(i)} style={[styles.penBtn, pen === i && styles.penOn]} accessibilityLabel={`${w}`}>
+                  <View style={{ width: 6 + i * 5, height: 6 + i * 5, borderRadius: 12, backgroundColor: colors.text }} />
+                </Pressy>
+              ))}
+            </View>
+            <View style={styles.row}>
+              <Button title={s.games.draw.undo} variant="glass" small style={styles.flex} onPress={() => apply((x) => dgUndo(x, me))} disabled={!state.strokes.length} />
+              <Button title={s.games.draw.clear} variant="glass" small style={styles.flex} onPress={() => apply((x) => dgClear(x, me))} disabled={!state.strokes.length} />
+              <Button title={s.games.draw.giveUp} variant="ghost" small style={styles.flex} onPress={() => finish(false)} />
+            </View>
+          </>
+        ) : (
+          <>
+            <Txt variant="tiny" muted center numberOfLines={1}>{state.guesses.length ? state.guesses.slice(-5).join(' · ') : ' '}</Txt>
+            <View style={styles.row}>
+              <View style={styles.flex}><Input value={text} onChangeText={setText} placeholder={s.games.draw.guess} onSubmitEditing={send} submitBehavior="submit" maxLength={60} /></View>
+              <Button title={s.games.draw.send} onPress={send} disabled={!text.trim()} small />
+            </View>
+          </>
+        )
+      }
+    >
+      {state.phase === 'pick' ? (
+        <>
+          <Txt style={styles.pickEmoji} center>🎨</Txt>
+          <Txt variant="heading" center>{iAmDrawer ? s.games.draw.pickTitle : s.games.draw.waitingWord}</Txt>
+        </>
+      ) : (
+        <View style={styles.fill} onLayout={(e) => setSize(Math.floor(Math.min(e.nativeEvent.layout.width, e.nativeEvent.layout.height, 560)))}>
           <GestureDetector gesture={gesture}>
             <View style={[styles.canvas, { width: size, height: size }]}>
               <Canvas size={size} strokes={state.strokes} live={iAmDrawer ? live : remoteLive} />
             </View>
           </GestureDetector>
-
-          {iAmDrawer && state.phase === 'drawing' && !readOnly && (
-            <View style={styles.gap}>
-              <View style={styles.tools}>
-                {PEN_COLORS.map((c, i) => (
-                  <Pressy key={c} hapticStyle="select" onPress={() => setColor(i)} style={[styles.swatch, { backgroundColor: c }, color === i && styles.swatchOn]} accessibilityLabel={c} />
-                ))}
-                {PEN_WIDTHS.map((w, i) => (
-                  <Pressy key={w} hapticStyle="select" onPress={() => setPen(i)} style={[styles.penBtn, pen === i && styles.penOn]} accessibilityLabel={`${w}`}>
-                    <View style={{ width: 6 + i * 6, height: 6 + i * 6, borderRadius: 12, backgroundColor: colors.text }} />
-                  </Pressy>
-                ))}
-              </View>
-              <View style={styles.row}>
-                <Button title={s.games.draw.undo} variant="glass" small style={styles.flex} onPress={() => apply((x) => dgUndo(x, me))} disabled={!state.strokes.length} />
-                <Button title={s.games.draw.clear} variant="glass" small style={styles.flex} onPress={() => apply((x) => dgClear(x, me))} disabled={!state.strokes.length} />
-                <Button title={s.games.draw.giveUp} variant="ghost" small style={styles.flex} onPress={() => finish(false)} />
-              </View>
-              {lastGuess ? (
-                <View style={styles.row}>
-                  <Txt style={styles.flex} muted>{fmt(s.games.draw.judge, { name: partnerName, guess: lastGuess })}</Txt>
-                  <Button title={s.games.draw.gotIt} small onPress={() => finish(true)} />
-                </View>
-              ) : null}
-            </View>
-          )}
-
-          {!iAmDrawer && state.phase === 'drawing' && !readOnly && (
-            <View style={styles.row}>
-              <View style={styles.flex}><Input value={text} onChangeText={setText} placeholder={s.games.draw.guess} onSubmitEditing={send} maxLength={60} /></View>
-              <Button title={s.games.draw.send} onPress={send} disabled={!text.trim()} small />
-            </View>
-          )}
-
-          {state.guesses.length > 0 && state.phase === 'drawing' && (
-            <View style={styles.guesses}>
-              <Txt variant="tiny" muted>{s.games.draw.guesses}</Txt>
-              <Txt variant="small">{state.guesses.slice(-5).join(' · ')}</Txt>
-            </View>
-          )}
-
           {state.phase === 'done' && (
-            <Animated.View entering={ZoomIn.springify()} style={styles.gap}>
+            <Animated.View entering={ZoomIn.springify()} style={styles.verdict}>
               {state.verified === false ? (
-                <Txt variant="title" center color={colors.danger}>{s.games.draw.invalid}</Txt>
+                <Txt variant="heading" center color={colors.danger}>{s.games.draw.invalid}</Txt>
               ) : (
                 <>
-                  <Txt variant="title" center color={state.result === 'solved' ? colors.success : colors.rose}>{state.result === 'solved' ? s.games.draw.solved : s.games.draw.gaveUp}</Txt>
-                  {state.word ? <Txt variant="heading" center>{fmt(s.games.draw.theWord, { word: textOf(state.word.text, locale) })}</Txt> : null}
+                  <Txt variant="heading" center color={state.result === 'solved' ? colors.success : colors.rose}>{state.result === 'solved' ? s.games.draw.solved : s.games.draw.gaveUp}</Txt>
+                  {state.word ? <Txt center>{fmt(s.games.draw.theWord, { word: textOf(state.word.text, locale) })}</Txt> : null}
                 </>
               )}
-              {!readOnly && <Button title={s.games.draw.next} onPress={() => apply((x) => dgNext(x))} />}
             </Animated.View>
           )}
         </View>
       )}
-    </View>
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  fill: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  word: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  swap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  pickEmoji: { fontSize: 56, lineHeight: 72 },
+  verdict: { position: 'absolute', bottom: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.lg, backgroundColor: 'rgba(11,7,9,0.88)' },
+  row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   flex: { flex: 1 },
   canvas: { alignSelf: 'center', borderRadius: radius.lg, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  tools: { flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
+  tools: { flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: 'transparent' },
   swatchOn: { borderColor: colors.accent, transform: [{ scale: 1.15 }] },
   penBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   penOn: { backgroundColor: colors.accent },
-  guesses: { gap: 2, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface },
 });

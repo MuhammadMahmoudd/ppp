@@ -80,6 +80,8 @@
     "db:migrate": "wrangler d1 migrations apply dildar --remote",
     "deploy": "npm run build:web && wrangler deploy",
     "test:e2e": "node e2e/run.mjs",
+    "test:fit": "node e2e/run.mjs fit",
+    "test:play": "node e2e/run.mjs play",
     "deploy:api": "wrangler deploy -c wrangler.api.jsonc",
     "seed": "node server/seed.mjs"
   },

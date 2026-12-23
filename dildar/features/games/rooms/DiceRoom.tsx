@@ -13,6 +13,7 @@ import { diceDefs, type DieDef } from '@/features/decks/pools';
 import { textOf } from '@/features/decks/text';
 import { diceRoll, diceSetDice, type DiceState } from '../logic';
 import { DieView } from '../ui/DieView';
+import { Page } from '../shell/Stage';
 import type { RoomProps } from './types';
 
 export function DiceRoom({ state, apply, me, partnerName, locale, cards, decks, readOnly }: RoomProps<DiceState>) {
@@ -41,7 +42,15 @@ export function DiceRoom({ state, apply, me, partnerName, locale, cards, decks, 
 
   if (editing && !readOnly) {
     return (
-      <View style={styles.gap}>
+      <Page
+        footer={
+          <>
+        {chosen.length < 2 && <Txt variant="small" muted>{s.games.dice.needTwo}</Txt>}
+        <Button title={s.common.done} onPress={saveDice} disabled={chosen.length < 2} />
+        <Button title={s.games.dice.edit} variant="ghost" small onPress={() => router.push('/decks' as never)} icon={<Ionicons name="create-outline" size={16} color={colors.rose} />} />
+          </>
+        }
+      >
         <Txt variant="heading">{s.games.dice.choose}</Txt>
         <View style={styles.wrap}>
           {defs.map((d) => {
@@ -54,34 +63,35 @@ export function DiceRoom({ state, apply, me, partnerName, locale, cards, decks, 
             );
           })}
         </View>
-        {chosen.length < 2 && <Txt variant="small" muted>{s.games.dice.needTwo}</Txt>}
-        <Button title={s.common.done} onPress={saveDice} disabled={chosen.length < 2} />
-        <Button title={s.games.dice.edit} variant="ghost" small onPress={() => router.push('/decks' as never)} icon={<Ionicons name="create-outline" size={16} color={colors.rose} />} />
-      </View>
+      </Page>
     );
   }
 
   const roll = state.roll;
   return (
-    <View style={styles.gap}>
-      <View style={styles.dice}>
-        {state.dice.map((d, i) => (
-          <DieView key={i} label={textOf(d.name, locale)} face={roll ? textOf(d.faces[roll.results[i]], locale) : '?'} seq={roll?.seq ?? 0} />
-        ))}
-      </View>
-      {roll && <Txt muted center variant="small">{fmt(s.games.dice.rolledBy, { name: roll.by === me ? s.common.you : partnerName })}</Txt>}
+    <Page
+      footer={
+        <>
       {!readOnly && (
         <>
           <Button title={s.games.dice.roll} onPress={() => apply((st) => diceRoll(st, me, secureRandomInt))} icon={<Ionicons name="dice" size={20} color={colors.text} />} />
           <Button title={s.games.dice.choose} variant="ghost" small onPress={() => { setChosen([]); setEditing(true); }} />
         </>
       )}
-    </View>
+        </>
+      }
+    >
+      <View style={styles.dice}>
+        {state.dice.map((d, i) => (
+          <DieView key={i} label={textOf(d.name, locale)} face={roll ? textOf(d.faces[roll.results[i]], locale) : '?'} seq={roll?.seq ?? 0} />
+        ))}
+      </View>
+      {roll && <Txt muted center variant="small">{fmt(s.games.dice.rolledBy, { name: roll.by === me ? s.common.you : partnerName })}</Txt>}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
   dice: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md, paddingVertical: space.lg },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { width: '48%', padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 2 },

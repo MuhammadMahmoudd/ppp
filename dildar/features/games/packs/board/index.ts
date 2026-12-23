@@ -17,11 +17,13 @@ import { slInitial, type SnakesState } from './snakesLogic';
 const asRoom = <S extends PackState>(c: ComponentType<RoomProps<S>>): GameDef['Room'] => c as unknown as GameDef['Room'];
 const winnerOf = (s: PackState): Winner => ((s as { winner?: Winner }).winner ?? null);
 
-function def(d: Omit<GameDef, 'summary' | 'winner'>): GameDef {
+function def(d: Omit<GameDef, 'summary' | 'winner' | 'tally'>): GameDef {
   return {
     ...d,
     summary: (s, me, locale) => resultLine(d.title, d.emoji, winnerOf(s), me, locale),
     winner: (s) => winnerOf(s),
+    // Dots and Memory keep rounds apart from points; the others count rounds in scores
+    tally: (s) => (s as { wins?: Record<string, number> }).wins ?? s.scores,
   };
 }
 

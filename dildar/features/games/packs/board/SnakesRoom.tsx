@@ -1,23 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { Button } from '@/components/Button';
+import { Pressy } from '@/components/Pressy';
 import { Txt } from '@/components/Txt';
 import { colors, radius, space } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
 import { rng } from '../../packKit';
 import { tpl, usePackText } from '../../packText';
 import type { RoomProps } from '../../rooms/types';
-import { outcomeFor } from './boardKit';
+import { Stage } from '../../shell/Stage';
+import { PipDie } from '../../ui/PipDie';
 import { LADDERS, SNAKES, SL_END, slCoords, slMove, slRematch, type SnakesState } from './snakesLogic';
-import { Hint, MINE, PlayerStrip, ResultBanner, THEIRS, TurnLine, useBoardWidth } from './ui';
+import { MINE, THEIRS, useBoardShell } from './ui';
 
-const FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 const SNAKE_COLORS = ['#5BD6A0', '#FFC861', '#8FD3FF', '#FF8A65', '#C98BFF'];
 
 const center = (sq: number, cell: number) => {
-  if (sq <= 0) return { x: cell * 0.5, y: cell * 10 + cell * 0.45 };
+  if (sq <= 0) return { x: cell * 0.5, y: cell * 10 + cell * 0.4 };
   const { row, col } = slCoords(sq);
   return { x: (col + 0.5) * cell, y: (9 - row + 0.5) * cell };
 };
@@ -29,11 +30,12 @@ function Token({ x, y, d, color }: { x: number; y: number; d: number; color: str
     px.value = withTiming(x, { duration: 150 });
     py.value = withTiming(y, { duration: 150 });
   }, [x, y, px, py]);
-  const style = useAnimatedStyle(() => ({ left: px.value - d / 2, top: py.value - d / 2 }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: px.value - d / 2 }, { translateY: py.value - d / 2 }] }));
   return <Animated.View pointerEvents="none" style={[styles.token, { width: d, height: d, borderRadius: d / 2, backgroundColor: color }, style]} />;
 }
 
-function Jumps({ cell }: { cell: number }) {
+/** The printed board never changes while playing, so it is drawn once per size. */
+const Jumps = memo(function Jumps({ cell }: { cell: number }) {
   const ladders = Object.entries(LADDERS).map(([f, to], k) => {
     const a = center(Number(f), cell);
     const b = center(to, cell);
@@ -84,7 +86,24 @@ function Jumps({ cell }: { cell: number }) {
       {snakes}
     </Svg>
   );
-}
+});
+
+const Squares = memo(function Squares({ cell }: { cell: number }) {
+  return (
+    <>
+        {Array.from({ length: 100 }, (_, i) => {
+        const sq = i + 1;
+        const { row, col } = slCoords(sq);
+        const dark = (row + col) % 2 === 0;
+        return (
+          <View key={sq} style={[styles.sq, { left: col * cell, top: (9 - row) * cell, width: cell, height: cell }, dark && styles.sqDark, sq === SL_END && styles.goal]}>
+            <Txt style={{ fontSize: Math.max(8, cell * 0.26), lineHeight: Math.max(10, cell * 0.32) }} color={colors.textFaint}>{sq === SL_END ? '🏆' : sq}</Txt>
+          </View>
+        );
+      })}
+    </>
+  );
+});
 
 const keyOf = (s: SnakesState) => `${s.round}:${s.last?.seq ?? 0}`;
 
@@ -99,9 +118,6 @@ export function SnakesRoom({ state, apply, me, partnerId, partnerName, readOnly 
       ladder: 'A ladder! 🪜 Up you go', snake: 'Oh no, a snake! 🐍 Down you slide', stay: 'Too far — you stay put', start: 'Start',
     },
   });
-  const W = useBoardWidth(400);
-  const cell = Math.floor(W / 10);
-  const side = cell * 10;
   const [shown, setShown] = useState<Record<string, number>>(state.pos);
   const [busy, setBusy] = useState(false);
   const seen = useRef(keyOf(state));
@@ -151,10 +167,9 @@ export function SnakesRoom({ state, apply, me, partnerId, partnerName, readOnly 
     apply((x) => slMove(x, me, n));
   };
 
-  const d = cell * 0.46;
-  const tok = (uid: string, color: string, dx: number) => {
+  const tok = (cell: number, uid: string, color: string, dx: number) => {
     const c = center(shown[uid] ?? 0, cell);
-    return <Token key={uid} x={c.x + dx} y={c.y} d={d} color={color} />;
+    return <Token key={uid} x={c.x + dx} y={c.y} d={cell * 0.5} color={color} />;
   };
   const last = state.last;
   const settled = !busy && last;
@@ -163,61 +178,54 @@ export function SnakesRoom({ state, apply, me, partnerId, partnerName, readOnly 
       ? t.stay
       : last.end > last.land ? t.ladder : last.end < last.land ? t.snake : ''
     : '';
-  const done = !busy && state.winner;
+  useBoardShell({
+    me, partnerId, points: shown, wins: state.scores, turn: state.turn, winner: busy ? null : state.winner, readOnly, rematch: () => apply((x) => slRematch(x)),
+  });
+  const line = msg || (last ? (last.by === me ? tpl(t.youRolled, { n: last.n }) : tpl(t.rolled, { name: partnerName, n: last.n })) : t.hint);
 
   return (
-    <View style={styles.gap}>
-      <PlayerStrip me={me} partnerId={partnerId} partnerName={partnerName} points={shown} wins={state.scores} turn={state.winner ? null : state.turn} />
-      <TurnLine turn={state.turn} me={me} partnerName={partnerName} over={!!state.winner} />
-      {/* The board is drawn in fixed left-to-right coordinates (the snakes are SVG), so it opts out of RTL mirroring. */}
-      <View style={[styles.board, { width: side, height: side + cell * 0.9, direction: 'ltr' }]}>
-        {Array.from({ length: 100 }, (_, i) => {
-          const sq = i + 1;
-          const { row, col } = slCoords(sq);
-          const dark = (row + col) % 2 === 0;
-          return (
-            <View key={sq} style={[styles.sq, { left: col * cell, top: (9 - row) * cell, width: cell, height: cell }, dark && styles.sqDark, sq === SL_END && styles.goal]}>
-              <Txt style={{ fontSize: Math.max(8, cell * 0.26), lineHeight: Math.max(10, cell * 0.32) }} color={colors.textFaint}>{sq === SL_END ? '🏆' : sq}</Txt>
-            </View>
-          );
-        })}
-        <View style={[styles.startPad, { top: side, height: cell * 0.9, width: cell * 1.7 }]}>
+    <Stage
+      footerHeight={60}
+      footer={
+        <View style={styles.controls}>
+          <Pressy onPress={doRoll} disabled={!myTurn} hapticStyle="none" accessibilityLabel={t.roll} style={!myTurn && !busy ? styles.idle : null}>
+            <PipDie n={last?.n ?? 6} rollKey={k} />
+          </Pressy>
+          <View style={styles.flex}>
+            {myTurn ? <Button title={t.roll} onPress={doRoll} /> : <Txt variant="small" center>{line}</Txt>}
+            {myTurn && msg ? <Txt variant="tiny" muted center numberOfLines={1}>{msg}</Txt> : null}
+          </View>
+        </View>
+      }
+    >
+      {({ w, h }) => {
+        const cell = Math.floor(Math.min(w / 10, h / 10.8, 46));
+        const side = cell * 10;
+        return (
+      // fixed left-to-right coordinates (the snakes are SVG), so it opts out of RTL mirroring
+      <View style={[styles.board, { width: side, height: side + cell * 0.8, direction: 'ltr' }]}>
+        <Squares cell={cell} />
+        <View style={[styles.startPad, { top: side, height: cell * 0.8, width: cell * 1.7 }]}>
           <Txt variant="tiny" muted>{t.start}</Txt>
         </View>
         <Jumps cell={cell} />
-        {tok(partnerId, THEIRS, cell * 0.15)}
-        {tok(me, MINE, -cell * 0.15)}
+        {tok(cell, partnerId, THEIRS, cell * 0.15)}
+        {tok(cell, me, MINE, -cell * 0.15)}
       </View>
-      <View style={styles.diceRow}>
-        {last ? (
-          <Animated.View key={k} entering={ZoomIn.springify()} style={styles.dice}>
-            <Txt style={styles.die}>{FACES[last.n - 1]}</Txt>
-            <Txt variant="small" muted>{last.by === me ? tpl(t.youRolled, { n: last.n }) : tpl(t.rolled, { name: partnerName, n: last.n })}</Txt>
-          </Animated.View>
-        ) : null}
-      </View>
-      {msg ? <Hint>{msg}</Hint> : null}
-      {done ? (
-        <ResultBanner outcome={outcomeFor(state.winner, me)} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => slRematch(x))} />
-      ) : state.winner ? null : (
-        <>
-          {myTurn ? <Button title={t.roll} onPress={doRoll} /> : null}
-          {!last && !myTurn ? <Hint>{t.hint}</Hint> : null}
-        </>
-      )}
-    </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  flex: { flex: 1 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  idle: { opacity: 0.55 },
   board: { alignSelf: 'center', borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgElevated },
   sq: { position: 'absolute', padding: 2, backgroundColor: 'rgba(255,255,255,0.03)' },
   sqDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
   goal: { backgroundColor: 'rgba(255,200,97,0.25)' },
   startPad: { position: 'absolute', left: 0, justifyContent: 'center', paddingStart: space.sm },
-  token: { position: 'absolute', borderWidth: 2, borderColor: '#fff', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } },
-  diceRow: { minHeight: 74, alignItems: 'center', justifyContent: 'center' },
-  dice: { alignItems: 'center' },
-  die: { fontSize: 46, lineHeight: 56 },
+  token: { position: 'absolute', left: 0, top: 0, borderWidth: 2, borderColor: '#fff', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } },
 });

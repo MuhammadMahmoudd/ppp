@@ -13,6 +13,7 @@ import { textOf } from '@/features/decks/text';
 import { dnBothCount, dnFinish, dnPick, dnQuestion, dnStartTimer, dnStopTimer, dnTick, type DateNightState } from '../moreLogic';
 import { DATE_PLANS, planById } from '../dateNights';
 import { Countdown } from '../ui/Countdown';
+import { Page } from '../shell/Stage';
 import type { RoomProps } from './types';
 
 const TIMERS = [15, 30, 60];
@@ -24,21 +25,18 @@ export function DateNightRoom({ state, apply, me, partnerId, partnerName, locale
 
   if (!plan) {
     return (
-      <View style={styles.gap}>
+      <Page>
         <Txt variant="title" center>{s.games.dateNight.pickTitle}</Txt>
-        {DATE_PLANS.map((p) => (
-          <Pressy key={p.id} disabled={readOnly} onPress={() => { haptic.success(); apply((x) => dnPick(x, p.id)); }}>
-            <Glass style={styles.planRow}>
-              <Txt style={styles.emoji}>{p.emoji}</Txt>
-              <View style={styles.flex}>
-                <Txt variant="heading">{textOf(p.title, locale)}</Txt>
-                <Txt variant="small" muted>{textOf(p.blurb, locale)}</Txt>
-                <Txt variant="tiny" muted>{fmt(s.games.dateNight.minutes, { n: p.minutes })}</Txt>
-              </View>
-            </Glass>
-          </Pressy>
-        ))}
-      </View>
+        <View style={styles.plans}>
+          {DATE_PLANS.map((p) => (
+            <Pressy key={p.id} disabled={readOnly} style={styles.plan} accessibilityLabel={textOf(p.title, locale)} onPress={() => { haptic.success(); apply((x) => dnPick(x, p.id)); }}>
+              <Txt style={styles.planEmoji} center>{p.emoji}</Txt>
+              <Txt variant="small" center numberOfLines={2}>{textOf(p.title, locale)}</Txt>
+              <Txt variant="tiny" muted center>{fmt(s.games.dateNight.minutes, { n: p.minutes })}</Txt>
+            </Pressy>
+          ))}
+        </View>
+      </Page>
     );
   }
 
@@ -48,7 +46,16 @@ export function DateNightRoom({ state, apply, me, partnerId, partnerName, locale
   const running = !!state.endsAt && ended !== state.endsAt;
 
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        !state.done && !readOnly ? (
+          <View style={styles.row}>
+            <Button title={s.games.dateNight.changePlan} variant="glass" small disabled={running} style={styles.flex} onPress={() => apply((x) => ({ ...x, planId: null, ticks: {}, endsAt: null, qIndex: 0 }))} />
+            <Button title={s.games.dateNight.finish} small style={styles.flex} onPress={() => { haptic.success(); apply((x) => dnFinish(x)); }} />
+          </View>
+        ) : null
+      }
+    >
       <Glass style={styles.head}>
         <Txt style={styles.emoji}>{plan.emoji}</Txt>
         <Txt variant="title" center>{textOf(plan.title, locale)}</Txt>
@@ -119,19 +126,15 @@ export function DateNightRoom({ state, apply, me, partnerId, partnerName, locale
             <Txt muted center>{fmt(s.games.dateNight.progress, { done: num(both), total: num(total) })}</Txt>
           </Glass>
         </Animated.View>
-      ) : (
-        !readOnly && (
-          <View style={styles.gap}>
-            <Button title={s.games.dateNight.finish} onPress={() => { haptic.success(); apply((x) => dnFinish(x)); }} />
-            <Button title={s.games.dateNight.changePlan} variant="ghost" small disabled={running} onPress={() => apply((x) => ({ ...x, planId: null, ticks: {}, endsAt: null, qIndex: 0 }))} />
-          </View>
-        )
-      )}
-    </View>
+      ) : null}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  plans: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  plan: { flexGrow: 1, flexBasis: '30%', paddingVertical: space.sm, paddingHorizontal: 4, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
+  planEmoji: { fontSize: 26, lineHeight: 34 },
   gap: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
   flex: { flex: 1 },

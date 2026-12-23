@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { Glass } from '@/components/Glass';
@@ -10,6 +10,7 @@ import { newSeed } from '../../packKit';
 import { usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import {
   SIZE, g2048Close, g2048Report, g2048Start, g2048Winner, newGame, play, type Board, type Dir, type G2048State, type Game,
@@ -69,8 +70,8 @@ const TileView = memo(function TileView({ tile, cell }: { tile: Tile; cell: numb
   const sc = useSharedValue(tile.id >= 100 ? 0.2 : 1);
   const lastPop = useRef(tile.pop);
   useEffect(() => {
-    x.value = withSpring(px(tile.idx), springs.snappy);
-    y.value = withSpring(py(tile.idx), springs.snappy);
+    x.value = withTiming(px(tile.idx), { duration: 95 });
+    y.value = withTiming(py(tile.idx), { duration: 95 });
   }, [tile.idx, cell]);
   useEffect(() => {
     if (tile.id >= 100) sc.value = withSpring(1, springs.bouncy);
@@ -100,7 +101,6 @@ export function Game2048Room({ sessionId, state, apply, me, partnerId, partnerNa
   const key = `${sessionId}|${s.seed}|${s.startAt}`;
   const [local, setLocal] = useState<Local>(() => LOCAL.get(key) ?? fresh(s.seed));
   const ref = useRef(local);
-  const [width, setWidth] = useState(300);
 
   useEffect(() => {
     const l = LOCAL.get(key) ?? fresh(s.seed);
@@ -173,6 +173,7 @@ export function Game2048Room({ sessionId, state, apply, me, partnerId, partnerNa
 
   const moveRef = useRef(move);
   moveRef.current = move;
+  const swiped = useRef(false);
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -180,10 +181,14 @@ export function Game2048Room({ sessionId, state, apply, me, partnerId, partnerNa
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
-        onPanResponderRelease: (_e, g) => {
+        onPanResponderGrant: () => { swiped.current = false; },
+        // act as soon as the direction is clear, without waiting for the finger to lift
+        onPanResponderMove: (_e, g) => {
+          if (swiped.current) return;
           const ax = Math.abs(g.dx);
           const ay = Math.abs(g.dy);
-          if (Math.max(ax, ay) < 18) return;
+          if (Math.max(ax, ay) < 22) return;
+          swiped.current = true;
           moveRef.current(ax > ay ? (g.dx > 0 ? 'right' : 'left') : g.dy > 0 ? 'down' : 'up');
         },
       }),
@@ -196,92 +201,95 @@ export function Game2048Room({ sessionId, state, apply, me, partnerId, partnerNa
     if (d) { e.preventDefault(); move(d); }
   }, s.phase === 'play');
 
-  const bs = Math.min(width, 360);
-  const cell = (bs - GAP * (SIZE + 1)) / SIZE;
   const theirs = s.report[partnerId];
   const mineScore = s.report[me]?.score ?? 0;
   const myScore = s.phase === 'play' ? Math.max(local.game.score, mineScore) : mineScore;
   const myBest = s.phase === 'play' ? Math.max(local.game.best, s.report[me]?.best ?? 0) : s.report[me]?.best ?? 0;
   const stuckAfter = s.phase === 'play' && local.final && !theirs?.final && now > endMs + 20000;
 
-  return (
-    <View style={styles.gap} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-      <Scoreboard scores={s.scores} />
-
-      {s.phase === 'setup' && (
-        <Glass style={styles.gap}>
-          <Txt variant="small" muted center>{t.intro}</Txt>
+  if (s.phase === 'setup') {
+    return (
+      <Stage>
+        <Scoreboard scores={s.scores} />
+        <Glass style={styles.setup}>
+          <Txt style={styles.setupEmoji} center>🔢</Txt>
+          <Txt center>{t.intro}</Txt>
           {!readOnly && <Button title={c.start} onPress={() => { haptic.success(); apply((x) => g2048Start(x as G2048State, newSeed(), Date.now())); }} />}
         </Glass>
-      )}
+      </Stage>
+    );
+  }
 
-      {s.phase !== 'setup' && (
-        <>
-          <View style={styles.stats}>
-            <View style={[styles.stat, styles.statMe]}>
-              <Txt variant="tiny" muted>{t.yours}</Txt>
-              <Txt style={[styles.statNum, ltr]}>{String(myScore)}</Txt>
-              <Txt variant="tiny" muted>{t.best} {String(myBest)}</Txt>
-            </View>
-            <View style={styles.timer}>
-              <Txt style={[styles.timerText, ltr, s.phase === 'play' && left <= 10 && now >= startMs ? { color: colors.accent } : null]}>
-                {`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
-              </Txt>
-            </View>
-            <View style={styles.stat}>
-              <Txt variant="tiny" muted numberOfLines={1}>{partnerName}</Txt>
-              <Txt style={[styles.statNum, ltr]}>{String(theirs?.score ?? 0)}</Txt>
-              <Txt variant="tiny" muted>{t.best} {String(theirs?.best ?? 0)}</Txt>
-            </View>
+  return (
+    <Stage
+      top={
+        <View style={styles.stats}>
+          <Scoreboard scores={s.scores} />
+          <View style={[styles.stat, styles.statMe]}>
+            <Txt variant="tiny" muted numberOfLines={1}>{t.yours} · {String(myBest)}</Txt>
+            <Txt testID="my-score" style={[styles.statNum, ltr]}>{String(myScore)}</Txt>
           </View>
-
-          {!readOnly && (
-            <View style={[styles.boardWrap, { width: bs, height: bs }, webNoScroll]} {...pan.panHandlers}>
-              <View style={[styles.board, { width: bs, height: bs }]}>
-                {Array.from({ length: SIZE * SIZE }, (_, i) => (
-                  <View key={i} style={[styles.cell, { width: cell, height: cell, transform: [{ translateX: GAP + (i % SIZE) * (cell + GAP) }, { translateY: GAP + Math.floor(i / SIZE) * (cell + GAP) }] }]} />
-                ))}
-                {local.tiles.map((tile) => <TileView key={tile.id} tile={tile} cell={cell} />)}
-                {s.phase === 'play' && now < startMs && (
-                  <View style={styles.overlay}>
-                    <Txt variant="small" muted center>{t.ready}</Txt>
-                    <Txt style={styles.count} center>{Math.max(1, toStart)}</Txt>
-                  </View>
-                )}
-                {s.phase === 'play' && local.final && (
-                  <View style={styles.overlay}>
-                    <Txt variant="heading" center>{local.game.over ? t.over : t.timeUp}</Txt>
-                    {!theirs?.final && <Waiting name={partnerName} />}
-                  </View>
-                )}
-              </View>
-            </View>
-          )}
-          {running && <Txt variant="tiny" muted center>{t.swipe}</Txt>}
-          {stuckAfter && !readOnly && <Button title={t.finish} variant="glass" small onPress={() => apply((x) => g2048Close(x as G2048State))} />}
-        </>
-      )}
-
-      {s.phase === 'done' && (
-        <ResultCard winner={g2048Winner(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => ({ ...(x as G2048State), phase: 'setup', report: {}, round: (x as G2048State).round + 1, updatedAt: new Date().toISOString() }))}>
-          <Txt variant="small" muted center>
-            {c.you} {String(s.report[me]?.score ?? 0)} · {partnerName} {String(s.report[partnerId]?.score ?? 0)}
+          <Txt style={[styles.timerText, ltr, s.phase === 'play' && left <= 10 && now >= startMs ? { color: colors.accent } : null]}>
+            {`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
           </Txt>
-        </ResultCard>
-      )}
-    </View>
+          <View style={styles.stat}>
+            <Txt variant="tiny" muted numberOfLines={1}>{partnerName} · {String(theirs?.best ?? 0)}</Txt>
+            <Txt testID="their-score" style={[styles.statNum, ltr]}>{String(theirs?.score ?? 0)}</Txt>
+          </View>
+        </View>
+      }
+      footerHeight={stuckAfter ? 44 : 22}
+      footer={stuckAfter && !readOnly ? <Button title={t.finish} variant="glass" small onPress={() => apply((x) => g2048Close(x as G2048State))} /> : <Txt variant="tiny" muted center>{running ? t.swipe : ' '}</Txt>}
+    >
+      {({ w, h }) => {
+        const bs = Math.min(w, h, 460);
+        const cell = (bs - GAP * (SIZE + 1)) / SIZE;
+        return (
+          // the whole free area takes swipes, so a thumb below the board works too
+          <View style={[styles.swipe, { width: w, height: h }]} {...(readOnly ? null : pan.panHandlers)}>
+            <View style={[styles.board, { width: bs, height: bs }]}>
+              {Array.from({ length: SIZE * SIZE }, (_, i) => (
+                <View key={i} style={[styles.cell, { width: cell, height: cell, transform: [{ translateX: GAP + (i % SIZE) * (cell + GAP) }, { translateY: GAP + Math.floor(i / SIZE) * (cell + GAP) }] }]} />
+              ))}
+              {local.tiles.map((tile) => <TileView key={tile.id} tile={tile} cell={cell} />)}
+              {s.phase === 'play' && now < startMs && (
+                <View style={styles.overlay}>
+                  <Txt variant="small" muted center>{t.ready}</Txt>
+                  <Txt style={styles.count} center>{Math.max(1, toStart)}</Txt>
+                </View>
+              )}
+              {s.phase === 'play' && local.final && (
+                <View style={styles.overlay}>
+                  <Txt variant="heading" center>{local.game.over ? t.over : t.timeUp}</Txt>
+                  {!theirs?.final && <Waiting name={partnerName} />}
+                </View>
+              )}
+            </View>
+            {s.phase === 'done' && (
+              <ResultCard
+                winner={g2048Winner(s)}
+                me={me}
+                readOnly={readOnly}
+                notes={[`${c.you} ${s.report[me]?.score ?? 0} · ${partnerName} ${s.report[partnerId]?.score ?? 0}`]}
+                onRematch={() => apply((x) => ({ ...(x as G2048State), phase: 'setup', report: {}, round: (x as G2048State).round + 1, updatedAt: new Date().toISOString() }))}
+              />
+            )}
+          </View>
+        );
+      }}
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  stats: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
-  stat: { flex: 1, alignItems: 'center', padding: space.sm, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'transparent' },
+  setup: { alignSelf: 'stretch', gap: space.lg },
+  setupEmoji: { fontSize: 48, lineHeight: 60 },
+  swipe: { alignItems: 'center', justifyContent: 'center' },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: 4, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'transparent' },
   statMe: { borderColor: colors.accent },
-  statNum: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32 },
-  timer: { justifyContent: 'center', paddingHorizontal: space.xs },
+  statNum: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26 },
   timerText: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 30 },
-  boardWrap: { alignSelf: 'center' },
   board: { direction: 'ltr', borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.07)', overflow: 'hidden' },
   cell: { position: 'absolute', top: 0, borderRadius: radius.sm, backgroundColor: 'rgba(255,255,255,0.06)' },
   tile: { position: 'absolute', top: 0, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },

@@ -72,6 +72,7 @@ export const duelDefs: GameDef[] = [
     Room: TypingRaceRoom,
     summary: (s, me, locale) => result(T.typing, '⌨️', s, me, locale, typingWinnerOf(s)),
     winner: typingWinnerOf,
+    tally: (s) => s.scores,
   },
   {
     type: 'reaction_race',
@@ -100,6 +101,7 @@ export const duelDefs: GameDef[] = [
       return g.phase === 'done' ? `${base} (${g.report[me]?.score ?? 0})` : base;
     },
     winner: g2048Winner,
+    tally: (s) => s.scores,
   },
   {
     type: 'sudoku',
@@ -112,6 +114,7 @@ export const duelDefs: GameDef[] = [
     Room: SudokuRoom,
     summary: (s, me, locale) => result(T.sudoku, '🧩', s, me, locale, sudokuWinner(s)),
     winner: sudokuWinner,
+    tally: (s) => s.scores,
   },
 ];
 

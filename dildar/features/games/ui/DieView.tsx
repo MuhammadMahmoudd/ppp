@@ -29,6 +29,6 @@ export function DieView({ label, face, seq }: { label: string; face: string; seq
 }
 
 const styles = StyleSheet.create({
-  die: { width: 132, height: 132, borderRadius: radius.lg, overflow: 'hidden' },
+  die: { width: 110, height: 110, borderRadius: radius.lg, overflow: 'hidden' },
   fill: { flex: 1, padding: space.sm, alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

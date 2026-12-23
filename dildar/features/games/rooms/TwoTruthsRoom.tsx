@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Button } from '@/components/Button';
-import { Glass } from '@/components/Glass';
 import { Input } from '@/components/Input';
 import { Pressy } from '@/components/Pressy';
 import { Txt } from '@/components/Txt';
@@ -12,6 +11,7 @@ import { haptic } from '@/lib/haptics';
 import { ttCorrect, ttGuess, ttLieCommit, ttNext, ttReveal, ttSubmit, type TwoTruthsState } from '../moreLogic';
 import { loadSecret, newSalt, saveSecret } from '../secrets';
 import { Scoreboard } from '../ui/Scoreboard';
+import { Page } from '../shell/Stage';
 import type { RoomProps } from './types';
 
 type Secret = { index: number; salt: string };
@@ -59,23 +59,30 @@ export function TwoTruthsRoom({ sessionId, state, apply, me, partnerName, readOn
   const labels = [s.games.twoTruths.s1, s.games.twoTruths.s2, s.games.twoTruths.s3];
 
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        readOnly ? null : state.phase === 'writing' && iAmAuthor ? (
+          <Button title={s.games.twoTruths.send} onPress={submit} disabled={lie === null || texts.some((t) => !t.trim())} />
+        ) : state.phase === 'revealed' ? (
+          <Button title={s.games.twoTruths.next} onPress={() => apply((x) => ttNext(x))} />
+        ) : null
+      }
+    >
       <Scoreboard scores={state.scores} turn={state.author} round={state.round} />
 
       {state.phase === 'writing' && iAmAuthor && !readOnly && (
-        <Glass style={styles.gap}>
-          <Txt variant="heading">{s.games.twoTruths.writeTitle}</Txt>
+        <>
+          <Txt variant="heading" center>{s.games.twoTruths.writeTitle}</Txt>
           {texts.map((t, i) => (
-            <View key={i} style={styles.gap}>
-              <Input value={t} onChangeText={(v) => setTexts((a) => a.map((x, j) => (j === i ? v : x)))} placeholder={labels[i]} maxLength={200} />
-              <Pressy hapticStyle="select" onPress={() => setLie(i)} style={[styles.lieChip, lie === i && styles.lieChipOn]}>
-                <Txt variant="small" color={lie === i ? colors.text : colors.textMuted}>{lie === i ? '🎭 ' : ''}{s.games.twoTruths.lie}</Txt>
+            <View key={i} style={styles.write}>
+              <View style={styles.flex}><Input value={t} onChangeText={(v) => setTexts((a) => a.map((x, j) => (j === i ? v : x)))} placeholder={labels[i]} maxLength={200} /></View>
+              <Pressy hapticStyle="select" onPress={() => setLie(i)} accessibilityLabel={`${s.games.twoTruths.lie} ${i + 1}`} accessibilityState={{ selected: lie === i }} style={[styles.lieChip, lie === i && styles.lieChipOn]}>
+                <Txt variant="tiny" center color={lie === i ? colors.text : colors.textMuted}>🎭 {s.games.twoTruths.lie}</Txt>
               </Pressy>
             </View>
           ))}
-          {lie === null && texts.every((t) => t.trim()) ? <Txt variant="small" muted center>{s.games.twoTruths.pickLie}</Txt> : null}
-          <Button title={s.games.twoTruths.send} onPress={submit} disabled={lie === null || texts.some((t) => !t.trim())} />
-        </Glass>
+          {lie === null ? <Txt variant="small" muted center>{s.games.twoTruths.pickLie}</Txt> : null}
+        </>
       )}
       {state.phase === 'writing' && !iAmAuthor && <Txt center muted>{fmt(s.games.twoTruths.waitingAuthor, { name: partnerName })}</Txt>}
 
@@ -111,19 +118,19 @@ export function TwoTruthsRoom({ sessionId, state, apply, me, partnerName, readOn
               {iAmAuthor ? (correct ? fmt(s.games.twoTruths.theyCorrect, { name: partnerName }) : s.games.twoTruths.theyFooled) : correct ? s.games.twoTruths.correct : s.games.twoTruths.fooled}
             </Txt>
           )}
-          {!readOnly && <Button title={s.games.twoTruths.next} onPress={() => apply((x) => ttNext(x))} />}
         </Animated.View>
       )}
-    </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: space.md },
   flex: { flex: 1 },
-  lieChip: { alignSelf: 'flex-start', paddingHorizontal: space.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  write: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  lieChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   lieChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  stmt: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, minHeight: 64 },
+  stmt: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, minHeight: 64 },
   stmtGuess: { borderColor: colors.accent },
   stmtLie: { backgroundColor: 'rgba(255,77,109,0.16)', borderColor: colors.rose },
   stmtTrue: { backgroundColor: 'rgba(91,214,160,0.10)' },

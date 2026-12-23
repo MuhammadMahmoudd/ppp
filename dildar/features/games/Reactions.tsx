@@ -1,5 +1,6 @@
 /**
- * Live reactions for the game room: a small floating bar; tapping sends the
+ * Live reactions for the game room: a small bar opened from the header, so it
+ * never sits on top of the board; tapping sends the
  * emoji over the realtime channel (E2E sealed) and it floats up on BOTH
  * screens. Rate limited, respects Reduce Motion.
  */
@@ -39,12 +40,11 @@ function Float({ item, reduce, onDone }: { item: Floater; reduce: boolean; onDon
   );
 }
 
-export function Reactions({ sessionId, disabled }: { sessionId: string; disabled?: boolean }) {
+export function Reactions({ sessionId, open, disabled }: { sessionId: string; open: boolean; disabled?: boolean }) {
   const s = useStrings();
   const reduce = useReducedMotion();
   const { sharedKey, userId } = useSession();
   const [items, setItems] = useState<Floater[]>([]);
-  const [open, setOpen] = useState(false);
   const seq = useRef(0);
   const lastSend = useRef(0);
   const lastRecv = useRef(0);
@@ -79,7 +79,7 @@ export function Reactions({ sessionId, disabled }: { sessionId: string; disabled
   };
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="box-none" style={styles.layer}>
       <View pointerEvents="none" style={styles.field}>
         {items.map((i) => <Float key={i.key} item={i} reduce={reduce} onDone={done} />)}
       </View>
@@ -93,28 +93,21 @@ export function Reactions({ sessionId, disabled }: { sessionId: string; disabled
             ))}
           </View>
         ) : null}
-        <Pressy onPress={() => setOpen((v) => !v)} accessibilityLabel={s.games.room.react} accessibilityState={{ expanded: open }} style={styles.fab}>
-          <Txt style={styles.fabEmoji}>{open ? '✕' : '😍'}</Txt>
-        </Pressy>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill, zIndex: 30 },
   field: { position: 'absolute', start: 0, end: 0, bottom: 80, height: 300 },
   float: { position: 'absolute', bottom: 0 },
   floatEmoji: { fontSize: 38, lineHeight: 50 },
-  dock: { position: 'absolute', end: space.lg, bottom: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  dock: { position: 'absolute', start: 0, end: 0, top: 4, alignItems: 'center' },
   bar: {
     flexDirection: 'row', gap: 2, padding: 4, borderRadius: radius.pill,
-    backgroundColor: 'rgba(20,13,16,0.92)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+    backgroundColor: 'rgba(20,13,16,0.96)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
   reactBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   reactEmoji: { fontSize: 24, lineHeight: 32 },
-  fab: {
-    width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(20,13,16,0.92)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
-  },
-  fabEmoji: { fontSize: 22, lineHeight: 30 },
 });

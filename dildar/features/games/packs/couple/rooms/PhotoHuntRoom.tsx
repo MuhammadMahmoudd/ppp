@@ -15,6 +15,7 @@ import { saveSecret, newSalt } from '../../../secrets';
 import { Scoreboard } from '../../../ui/Scoreboard';
 import { localized, tpl, usePackText } from '../../../packText';
 import type { PackState } from '../../../registry';
+import { Page } from '../../../shell/Stage';
 import type { RoomProps } from '../../../rooms/types';
 import { huntPromptById } from '../huntBank';
 import {
@@ -182,14 +183,13 @@ export function PhotoHuntRoom({ sessionId, state, apply, me, partnerId, partnerN
   // ── lobby ────────────────────────────────────────────────────────────────
   if (!s.prompt || !prompt) {
     return (
-      <View style={styles.gap}>
+      <Page footer={!readOnly && <Button title={t.start} onPress={() => start()} />}>
         <Scoreboard scores={s.scores} />
         <Glass style={styles.center}>
           <Txt variant="hero" center>📸</Txt>
           <Txt center muted>{t.intro}</Txt>
         </Glass>
-        {!readOnly && <Button title={t.start} onPress={() => start()} />}
-      </View>
+      </Page>
     );
   }
 
@@ -210,7 +210,7 @@ export function PhotoHuntRoom({ sessionId, state, apply, me, partnerId, partnerN
     const urgent = remaining <= 30;
     const err = draft?.err;
     return (
-      <View style={styles.gap}>
+      <Page>
         {header}
         <View style={styles.timer}>
           <Txt variant="hero" center color={urgent ? colors.danger : colors.text}>{fmtClock(remaining)}</Txt>
@@ -244,7 +244,7 @@ export function PhotoHuntRoom({ sessionId, state, apply, me, partnerId, partnerN
             )}
           </View>
         )}
-      </View>
+      </Page>
     );
   }
 
@@ -282,15 +282,14 @@ export function PhotoHuntRoom({ sessionId, state, apply, me, partnerId, partnerN
   };
 
   return (
-    <View style={styles.gap}>
+    <Page footer={!readOnly && <Button title={t.next} onPress={() => start(true)} />}>
       {header}
       {remaining === 0 && !huntBothCommitted(s) && <Txt center color={colors.warning}>{t.timeUp}</Txt>}
       <View style={styles.row}>
         {cell(me, t.you, 0)}
         {cell(partnerId, partnerName, 150)}
       </View>
-      {!readOnly && <Button title={t.next} onPress={() => start(true)} />}
-    </View>
+    </Page>
   );
 }
 
@@ -300,10 +299,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md },
   flex: { flex: 1 },
   col: { flex: 1, gap: space.sm },
-  timer: { gap: space.sm },
+  timer: { gap: 4 },
   bar: { height: 6, borderRadius: radius.pill, backgroundColor: colors.surface, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: radius.pill },
-  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.surface },
+  preview: { width: '100%', height: 150, borderRadius: radius.lg, backgroundColor: colors.surface },
   photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.surface },
   photoEmpty: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.sm, borderWidth: 1, borderColor: colors.border },
   voteBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.sm },

@@ -64,7 +64,7 @@ export function useGameStats(enabled = true) {
       let rec: GameRecord | null = null;
       if (st) {
         const def = packDef(row.game_type);
-        const o = outcomeFor(st, userId, partnerId, def?.winner?.(st as never));
+        const o = outcomeFor(st, userId, partnerId, def?.winner?.(st as never), def?.tally?.(st as never));
         const at = new Date(row.updated_at);
         rec = {
           id: row.id, type: row.game_type, cat: def?.category ?? legacyCategory(row.game_type),

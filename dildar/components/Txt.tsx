@@ -7,10 +7,18 @@ import { useSettings } from '@/lib/settings';
 type Variant = keyof typeof typo;
 export type TxtProps = TextProps & { variant?: Variant; color?: string; center?: boolean; muted?: boolean };
 
+const ARABIC = /[\u0600-\u06FF]/g;
+const LATIN = /[A-Za-z]/g;
+/** "Sima هەڵدەبژێرێت…" is a Kurdish sentence even though it starts with a Latin name: mark it right-to-left */
+function direct(t: string): string {
+  if (!/^[^\u0600-\u06FFA-Za-z]*[A-Za-z]/.test(t)) return t;
+  return (t.match(ARABIC)?.length ?? 0) > (t.match(LATIN)?.length ?? 0) ? `\u200F${t}` : t;
+}
+
 /** Text with the Kurdish font, direction-aware alignment and localized digits. */
 export function Txt({ variant = 'body', color, center, muted, style, children, ...rest }: TxtProps) {
   const { kurdishNumerals } = useSettings();
-  const content = typeof children === 'string' ? localizeDigits(children, kurdishNumerals) : children;
+  const content = typeof children === 'string' ? direct(localizeDigits(children, kurdishNumerals)) : children;
   return (
     <Text
       maxFontSizeMultiplier={1.4}

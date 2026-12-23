@@ -15,6 +15,8 @@ import { textOf } from '@/features/decks/text';
 import { teaseNext, teaseStart, type TeaseState } from '../logic';
 import { Countdown } from '../ui/Countdown';
 import { Scoreboard } from '../ui/Scoreboard';
+import { Page } from '../shell/Stage';
+import { Intro } from '../ui/Intro';
 import type { RoomProps } from './types';
 
 export function TeaseRoom({ state, apply, me, partnerName, locale, cards, readOnly }: RoomProps<TeaseState>) {
@@ -32,7 +34,16 @@ export function TeaseRoom({ state, apply, me, partnerName, locale, cards, readOn
   const running = !!state.endsAt && new Date(state.endsAt).getTime() > Date.now() && ended !== state.endsAt;
 
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        <>
+          {!readOnly && state.leader && !state.endsAt && <Button title={s.games.tease.start} onPress={() => { haptic.heavy(); apply((st) => teaseStart(st)); }} />}
+      {!readOnly && !running && (
+        <Button title={s.games.tease.nextRound} variant={state.leader ? 'glass' : 'primary'} small={!!state.leader} onPress={() => { haptic.rigid(); apply((st) => teaseNext(st, prompts, maxHeat, secureRandomInt)); }} />
+      )}
+        </>
+      }
+    >
       <Scoreboard scores={state.scores} turn={state.leader} round={state.round} />
       {state.leader ? (
         <Animated.View key={state.round} entering={ZoomIn.springify()} style={styles.gap}>
@@ -49,21 +60,17 @@ export function TeaseRoom({ state, apply, me, partnerName, locale, cards, readOn
           <Txt center muted>{fmt(s.games.tease.duration, { n: state.durationSec })}</Txt>
           {state.endsAt && <Countdown endsAt={state.endsAt} big onEnd={() => setEnded(state.endsAt)} />}
           {state.endsAt && ended === state.endsAt && <Txt variant="heading" center color={colors.rose}>{s.games.tease.timeUp}</Txt>}
-          {!readOnly && !state.endsAt && <Button title={s.games.tease.start} onPress={() => { haptic.heavy(); apply((st) => teaseStart(st)); }} />}
         </Animated.View>
       ) : (
-        <Txt style={styles.emoji} center>⏱️</Txt>
+        <Intro game="tease_timer" emoji="⏱️" />
       )}
-      {!readOnly && !running && (
-        <Button title={s.games.tease.nextRound} variant={state.leader ? 'glass' : 'primary'} onPress={() => { haptic.rigid(); apply((st) => teaseNext(st, prompts, maxHeat, secureRandomInt)); }} />
-      )}
-    </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: space.md },
-  center: { alignItems: 'center' },
+  center: { alignSelf: 'center' },
   prompt: { gap: space.xs, alignItems: 'center' },
   emoji: { fontSize: 64, lineHeight: 80 },
 });

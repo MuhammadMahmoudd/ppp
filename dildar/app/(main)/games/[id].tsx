@@ -1,14 +1,15 @@
 /**
- * Live game room. Compact, PiP/FaceTime-friendly layout: everything fits in
- * one scroll column so the call window can sit on top.
+ * Live game room: header, one score strip, then the game filling the rest of the
+ * screen. The room itself never scrolls; each game lays itself out with Stage or
+ * Page (features/games/shell/Stage.tsx).
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Screen } from '@/components/Screen';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
 import { Txt } from '@/components/Txt';
 import { ErrorState, Skeleton } from '@/components/States';
 import { colors, space } from '@/lib/theme';
@@ -45,12 +46,13 @@ import type { RoomProps } from '@/features/games/rooms/types';
 import { startGame } from '@/features/games/api';
 import { outcomeFor } from '@/features/games/stats';
 import { Reactions } from '@/features/games/Reactions';
-import { PlayerStrip, ResultView } from '@/features/games/shell/RoomShell';
+import { PlayerStrip, ResultView, RoomOverlay } from '@/features/games/shell/RoomShell';
+import { createRoomUi, RoomUiContext } from '@/features/games/shell/roomUi';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
+import { useStore } from '@/lib/store';
 
-const turnOf = (st: unknown): string | null => {
-  const t = (st as { turn?: unknown }).turn;
-  return typeof t === 'string' ? t : null;
-};
+// A game is dragged, swiped and double-tapped: the browser must not pan or zoom the page under it.
+const WEB_ROOM = (Platform.OS === 'web' ? { touchAction: 'pan-y', overscrollBehavior: 'none' } : {}) as ViewStyle;
 
 export default function GameRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,6 +60,12 @@ export default function GameRoomScreen() {
   const { locale } = useSettings();
   const { userId, partner, couple, members, sharedKey, spicyActive } = useSession();
   const room = useGameRoom(id);
+  const ui = useMemo(() => createRoomUi(), [id]); // eslint-disable-line react-hooks/exhaustive-deps -- a fresh store per session
+  const roundResult = useStore(ui, (u) => u.result);
+  const keyboard = useKeyboardInset();
+  const [reactOpen, setReactOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [peek, setPeek] = useState(false);
   const { cards, decks } = useDecks({ refreshOnFocus: true });
   const joined = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -67,6 +75,12 @@ export default function GameRoomScreen() {
   useScreenGuard('game', id, isSpicy);
 
   // The invited partner opening the room flips it to "active".
+  // a new round puts the result card back
+  const hasResult = !!roundResult;
+  useEffect(() => {
+    if (!hasResult) setPeek(false);
+  }, [hasResult]);
+
   useEffect(() => {
     if (joined.current || !room.row || !room.state || !userId) return;
     if (room.status === 'invited' && room.row.created_by !== userId) {
@@ -107,20 +121,10 @@ export default function GameRoomScreen() {
   };
 
   const finish = async () => {
+    setAsking(false);
     const ok = await complete();
     if (ok) haptic.success();
   };
-  const confirmFinish = () => {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(s.games.finishConfirm)) finish();
-      return;
-    }
-    Alert.alert(s.games.finish, s.games.finishConfirm, [
-      { text: s.common.cancel, style: 'cancel' },
-      { text: s.games.finish, style: 'destructive', onPress: finish },
-    ]);
-  };
-
   const rematch = async () => {
     if (busy || !couple || !userId || !sharedKey || !gameType) return;
     setBusy(true);
@@ -194,37 +198,30 @@ export default function GameRoomScreen() {
   const packRoom = def && st.game === def.type ? <def.Room {...props(st as PackState)} /> : null;
 
   const decided = packRoom ? def?.winner?.(st as PackState) ?? null : null;
-  const isOver = room.status !== 'cancelled' && (room.status === 'finished' || decided !== null);
-  const result = outcomeFor(st, userId, partner.user_id, decided);
+  const finished = room.status === 'finished';
+  // a round that just ended (the room says so) or a session that was closed with "Finish"
+  const showResult = !!roundResult || finished;
+  const closing = outcomeFor(st, userId, partner.user_id, decided, def?.tally?.(st as PackState));
+  const outcome = roundResult && !finished ? roundResult.outcome : closing.outcome;
+  const nextRound = !finished ? roundResult?.rematch : undefined;
 
   return (
-    <Screen header={<Header title={gameTitle(gameType, s, locale)} />}>
-      <View style={styles.flex}>
-        <PlayerStrip scores={st.scores} partnerHere={room.partnerHere} partnerName={base.partnerName} turn={isOver ? null : turnOf(st)} />
-        <KeyboardAwareScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.pad}
-          keyboardShouldPersistTaps="handled"
-          bottomOffset={24}
-          // the drawer's finger must draw, not scroll
-          scrollEnabled={!(st.game === 'draw_guess' && st.phase === 'drawing' && st.drawer === userId)}
-        >
-          <View style={styles.status}>
-            {room.syncing ? <Txt variant="tiny" muted>{s.games.syncing}</Txt> : <View />}
-            {readOnly ? <Txt variant="tiny" color={colors.rose}>{room.status === 'cancelled' ? s.games.cancelled : s.games.finished}</Txt> : null}
-          </View>
-          {isOver && (
-            <ResultView
-              outcome={result.outcome}
-              decisive={decided !== null || result.me + result.them > 0}
-              meScore={result.me}
-              themScore={result.them}
-              partnerName={base.partnerName}
-              busy={busy}
-              onRematch={rematch}
-              onBack={() => backToGames(decided !== null)}
-            />
-          )}
+    <Screen
+      header={
+        <Header
+          title={gameTitle(gameType, s, locale)}
+          right={
+            <View style={styles.actions}>
+              {!readOnly ? <IconButton name={reactOpen ? 'close' : 'happy-outline'} label={s.games.room.react} onPress={() => setReactOpen((v) => !v)} /> : null}
+              {!readOnly && !showResult ? <IconButton name="flag-outline" label={s.games.finish} onPress={() => setAsking(true)} /> : null}
+            </View>
+          }
+        />
+      }
+    >
+      <RoomUiContext.Provider value={ui}>
+        <View testID="game-room" style={[styles.flex, WEB_ROOM, { paddingBottom: keyboard }]}>
+          <PlayerStrip ui={ui} scores={st.scores} partnerHere={room.partnerHere} partnerName={base.partnerName} syncing={room.syncing} />
           {rematchError ? <Txt variant="small" color={colors.danger} center>{s.games.room.rematchFailed}</Txt> : null}
           {st.game === 'truth_dare' && <TruthDareRoom {...props(st)} />}
           {st.game === 'dice' && <DiceRoom {...props(st)} />}
@@ -241,17 +238,47 @@ export default function GameRoomScreen() {
           {st.game === 'draw_guess' && <DrawGuessRoom {...props(st)} />}
           {st.game === 'date_night' && <DateNightRoom {...props(st)} />}
           {packRoom}
-          {!readOnly && !isOver && <Button title={s.games.finish} variant="ghost" small onPress={confirmFinish} style={styles.finish} />}
-        </KeyboardAwareScrollView>
-        {!readOnly || isOver ? <Reactions sessionId={id} /> : null}
-      </View>
+          {peek && showResult ? (
+            <View style={styles.peekBar}>
+              <Button title={s.games.room.rematch} small loading={busy} disabled={busy} onPress={() => { setPeek(false); if (nextRound) nextRound(); else rematch(); }} />
+            </View>
+          ) : null}
+          {showResult && !peek ? (
+            <RoomOverlay>
+              <ResultView
+                outcome={outcome}
+                decisive={!!roundResult || decided !== null || closing.me + closing.them > 0}
+                meScore={closing.me}
+                themScore={closing.them}
+                partnerName={base.partnerName}
+                notes={roundResult?.notes}
+                busy={busy}
+                onRematch={nextRound ?? rematch}
+                onBack={() => backToGames(!!roundResult)}
+                onPeek={() => setPeek(true)}
+              />
+            </RoomOverlay>
+          ) : null}
+          {asking ? (
+            <RoomOverlay onDismiss={() => setAsking(false)}>
+              <View style={styles.ask}>
+                <Txt variant="heading" center>{s.games.finishConfirm}</Txt>
+                <Button title={s.games.finish} onPress={finish} />
+                <Button title={s.common.cancel} variant="glass" small onPress={() => setAsking(false)} />
+              </View>
+            </RoomOverlay>
+          ) : null}
+          {!readOnly ? <Reactions sessionId={id} open={reactOpen} /> : null}
+        </View>
+      </RoomUiContext.Provider>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  pad: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 3 },
-  status: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
-  finish: { marginTop: space.lg },
+  flex: { flex: 1, minHeight: 0 },
+  pad: { padding: space.lg, gap: space.lg },
+  actions: { flexDirection: 'row', gap: space.sm },
+  ask: { gap: space.md },
+  peekBar: { position: 'absolute', start: space.lg, end: space.lg, bottom: space.sm, zIndex: 15 },
 });

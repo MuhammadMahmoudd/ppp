@@ -89,7 +89,7 @@ export function flickToShot(points: Pt[], span: number): Shot | null {
   const tail = points[Math.max(0, Math.floor(points.length * 0.66) - 1)];
   const tdt = Math.max(16, b.t - tail.t);
   const speed = Math.max(Math.hypot(b.x - tail.x, b.y - tail.y) / tdt, dist / dt); // px per ms
-  const power = clamp((speed * 1000 - 0.25 * span) / (2.4 * span - 0.25 * span), 0, 1); // 0.25…2.4 spans/s
+  const power = clamp((speed * 1000 - 0.25 * span) / (5.5 * span - 0.25 * span), 0, 1); // 0.25…5.5 spans/s: an ordinary flick (3-4) stays under the bar
   const angle = Math.atan2(dx, -dy); // 0 = straight up
   const aim = clamp(Math.tan(clamp(angle, -1.2, 1.2)), -3, 3); // 1 ≈ 45°
   // bow of the path: perpendicular distance of the farthest sample from the chord

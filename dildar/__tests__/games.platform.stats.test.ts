@@ -72,3 +72,12 @@ describe('computeStats', () => {
     expect(legacyCategory('truth_dare')).toBe('couple');
   });
 });
+
+describe('rematches in one sitting', () => {
+  it('uses the rounds won once more than one round was played', () => {
+    const tally = { me: 3, them: 1 };
+    // the last round went to them, but the evening went to me
+    expect(outcomeFor({ scores: { me: 0, them: 2 } }, ME, THEM, THEM, tally).outcome).toBe('win');
+    expect(outcomeFor({ scores: { me: 0, them: 2 } }, ME, THEM, THEM, { me: 0, them: 1 }).outcome).toBe('loss');
+  });
+});

@@ -14,6 +14,8 @@ import { nhieBothCommitted, nhieCommit, nhieDraw, nhieResult, nhieReveal, nhieSe
 import { loadSecret, newSalt, saveSecret } from '../secrets';
 import { Segmented } from '../ui/Segmented';
 import { Scoreboard } from '../ui/Scoreboard';
+import { Page } from '../shell/Stage';
+import { Intro } from '../ui/Intro';
 import type { RoomProps } from './types';
 
 type Secret = { answer: NhieAnswer; salt: string };
@@ -69,8 +71,33 @@ export function NeverHaveIRoom({ sessionId, state, apply, me, partnerId, partner
             : s.games.nhie.neither;
 
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        <View style={styles.foot}>
+      {st && !readOnly && !iCommitted && (
+        <View style={styles.row}>
+          <Button title={s.games.nhie.have} onPress={() => choose('have')} style={styles.flex} />
+          <Button title={s.games.nhie.not} onPress={() => choose('not')} variant="glass" style={styles.flex} />
+        </View>
+      )}
+      {st && !result.complete && iCommitted && (
+        <Animated.View entering={FadeIn}>
+          <Txt center>{s.games.nhie.locked}</Txt>
+          {!state.commits[partnerId] && <Txt center muted variant="small">{fmt(s.games.nhie.waiting, { name: partnerName })}</Txt>}
+        </Animated.View>
+      )}
+      {!readOnly && (!st || result.complete) && (
+        promptPool('never_have_i', pool, spicyActive).length ? (
+          <Button title={s.games.nhie.draw} onPress={draw} />
+        ) : (
+          <Txt muted center>{s.games.nhie.emptySpicy}</Txt>
+        )
+      )}
+        </View>
+      }
+    >
       <Scoreboard scores={state.scores} round={state.round} label={fmt(s.games.nhie.stat, { n: state.both })} />
+      {!st ? <Intro game="never_have_i" emoji="🙈" /> : null}
       {spicyActive && (
         <Segmented
           value={pool}
@@ -89,18 +116,6 @@ export function NeverHaveIRoom({ sessionId, state, apply, me, partnerId, partner
         </Animated.View>
       ) : null}
 
-      {st && !readOnly && !iCommitted && (
-        <View style={styles.row}>
-          <Button title={s.games.nhie.have} onPress={() => choose('have')} style={styles.flex} />
-          <Button title={s.games.nhie.not} onPress={() => choose('not')} variant="glass" style={styles.flex} />
-        </View>
-      )}
-      {st && !result.complete && iCommitted && (
-        <Animated.View entering={FadeIn}>
-          <Txt center>{s.games.nhie.locked}</Txt>
-          {!state.commits[partnerId] && <Txt center muted variant="small">{fmt(s.games.nhie.waiting, { name: partnerName })}</Txt>}
-        </Animated.View>
-      )}
       {result.complete && (
         <Animated.View entering={ZoomIn.springify()} style={styles.gap}>
           {result.valid && (
@@ -113,14 +128,7 @@ export function NeverHaveIRoom({ sessionId, state, apply, me, partnerId, partner
         </Animated.View>
       )}
 
-      {!readOnly && (!st || result.complete) && (
-        promptPool('never_have_i', pool, spicyActive).length ? (
-          <Button title={s.games.nhie.draw} onPress={draw} />
-        ) : (
-          <Txt muted center>{s.games.nhie.emptySpicy}</Txt>
-        )
-      )}
-    </View>
+    </Page>
   );
 }
 
@@ -128,6 +136,7 @@ const styles = StyleSheet.create({
   gap: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
   flex: { flex: 1 },
+  foot: { minHeight: 54, justifyContent: 'center' },
   card: { minHeight: 150, justifyContent: 'center', alignItems: 'center', gap: space.md },
   emoji: { fontSize: 40, lineHeight: 52 },
   answers: { gap: 2 },

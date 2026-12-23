@@ -12,6 +12,8 @@ import { poolFor } from '@/features/decks/pools';
 import { textOf, type Txt as CardTxt } from '@/features/decks/text';
 import { roleplayCommitGoal, roleplayDeal, roleplayRevealGoal, type RoleplayState } from '../logic';
 import { loadSecret, newSalt, saveSecret } from '../secrets';
+import { Page } from '../shell/Stage';
+import { Intro } from '../ui/Intro';
 import type { RoomProps } from './types';
 
 type Secret = { goal: CardTxt; salt: string };
@@ -45,12 +47,23 @@ export function RoleplayRoom({ sessionId, state, apply, me, partnerId, partnerNa
 
   const dealt = !!state.setting;
   return (
-    <View style={styles.gap}>
+    <Page
+      footer={
+        <>
+          {!readOnly && mine && state.goalCommits[me] && !state.goalReveals[me] && <Button title={s.games.roleplay.reveal} onPress={reveal} variant="glass" small />}
+      {!readOnly && (settings.length && characters.length ? (
+        <Button title={s.games.roleplay.deal} onPress={() => { haptic.tap(); apply((st) => roleplayDeal(st, settings, characters, secureRandomInt)); }} variant={dealt ? 'ghost' : 'primary'} small={dealt} />
+      ) : (
+        <Txt muted center>{s.games.roleplay.needPools}</Txt>
+      ))}
+        </>
+      }
+    >
       {dealt ? (
         <Animated.View entering={FadeInDown.springify()} style={styles.gap}>
           <Glass style={styles.card}>
             <Txt variant="tiny" muted>{s.games.roleplay.setting}</Txt>
-            <Txt variant="title">{textOf(state.setting, locale)}</Txt>
+            <Txt variant="heading">{textOf(state.setting, locale)}</Txt>
           </Glass>
           <View style={styles.row}>
             <Glass style={[styles.card, styles.flex]}>
@@ -77,17 +90,11 @@ export function RoleplayRoom({ sessionId, state, apply, me, partnerId, partnerNa
               <Txt variant="heading">{textOf(state.goalReveals[partnerId].goal, locale)}</Txt>
             </Glass>
           )}
-          {!readOnly && mine && state.goalCommits[me] && !state.goalReveals[me] && <Button title={s.games.roleplay.reveal} onPress={reveal} variant="glass" />}
         </Animated.View>
       ) : (
-        <Txt muted center>🎬</Txt>
+        <Intro game="roleplay" emoji="🎬" />
       )}
-      {!readOnly && (settings.length && characters.length ? (
-        <Button title={s.games.roleplay.deal} onPress={() => { haptic.tap(); apply((st) => roleplayDeal(st, settings, characters, secureRandomInt)); }} variant={dealt ? 'ghost' : 'primary'} />
-      ) : (
-        <Txt muted center>{s.games.roleplay.needPools}</Txt>
-      ))}
-    </View>
+    </Page>
   );
 }
 

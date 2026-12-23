@@ -1,13 +1,11 @@
 /** Small shared UI pieces for the duel pack. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring, ZoomIn } from 'react-native-reanimated';
-import { Button } from '@/components/Button';
-import { Glass } from '@/components/Glass';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Txt } from '@/components/Txt';
-import { colors, radius, space, springs } from '@/lib/theme';
-import { haptic } from '@/lib/haptics';
+import { colors, radius, space } from '@/lib/theme';
 import { tpl, usePackText } from '../../packText';
+import { outcomeOf, useRoomResult } from '../../shell/roomUi';
 
 export const commonText = {
   ckb: {
@@ -94,19 +92,10 @@ export function useThrottled<T>(send: (v: T) => void, everyMs: number): (v: T) =
   };
 }
 
-/** Result card: who won + rematch. */
-export function ResultCard({ winner, me, partnerName, children, onRematch, readOnly }: { winner: string | 'draw' | null; me: string; partnerName: string; children?: React.ReactNode; onRematch?: () => void; readOnly?: boolean }) {
-  const c = useCommon();
-  const title = winner === 'draw' || winner === null ? c.draw : winner === me ? c.youWin : tpl(c.theyWin, { name: partnerName });
-  return (
-    <Animated.View entering={ZoomIn.springify().damping(12)}>
-      <Glass style={styles.result}>
-        <Txt variant="title" center color={winner === me ? colors.rose : colors.text}>{title}</Txt>
-        {children}
-        {onRematch && !readOnly ? <Button title={c.rematch} onPress={() => { haptic.success(); onRematch(); }} style={styles.full} /> : null}
-      </Glass>
-    </Animated.View>
-  );
+/** End of a match: hands the outcome to the room's result card. Draws nothing itself. */
+export function ResultCard({ winner, me, notes, onRematch, readOnly }: { winner: string | 'draw' | null; me: string; notes?: string[]; onRematch?: () => void; readOnly?: boolean }) {
+  useRoomResult(outcomeOf(winner ?? 'draw', me), { notes, delayMs: 900, rematch: readOnly ? undefined : onRematch });
+  return null;
 }
 
 export function Waiting({ name }: { name: string }) {
@@ -118,16 +107,26 @@ export function Waiting({ name }: { name: string }) {
   );
 }
 
-/** Thin animated bar for live progress of a player. */
-export function Bar({ pct, color = colors.accent, label, value }: { pct: number; color?: string; label: string; value?: string }) {
+/** Slim live progress of both players, side by side. */
+export function Progress({ mine, theirs, name }: { mine: number; theirs: number; name: string }) {
+  const c = useCommon();
+  return (
+    <View style={styles.progress}>
+      <Bar pct={mine} label={c.you} color={colors.rose} />
+      <Bar pct={theirs} label={name} color={colors.ice} />
+    </View>
+  );
+}
+
+function Bar({ pct, color, label }: { pct: number; color: string; label: string }) {
   const w = useSharedValue(0);
-  useEffect(() => { w.value = withSpring(Math.max(0, Math.min(100, pct)), springs.soft); }, [pct, w]);
+  useEffect(() => { w.value = withTiming(Math.max(0, Math.min(100, pct)), { duration: 350 }); }, [pct, w]);
   const st = useAnimatedStyle(() => ({ width: `${w.value}%` }));
   return (
-    <View style={styles.barRow}>
+    <View style={styles.flex} accessibilityLabel={`${label} ${Math.round(pct)}%`}>
       <View style={styles.barHead}>
-        <Txt variant="small" numberOfLines={1} style={styles.flex}>{label}</Txt>
-        <Txt variant="small" muted>{value ?? `${Math.round(pct)}%`}</Txt>
+        <Txt variant="tiny" muted numberOfLines={1} style={styles.flex}>{label}</Txt>
+        <Txt variant="tiny" muted>{`${Math.round(pct)}%`}</Txt>
       </View>
       <View style={styles.barTrack}>
         <Animated.View style={[styles.barFill, { backgroundColor: color }, st]} />
@@ -144,11 +143,9 @@ export function fmtMs(ms: number): string {
 }
 
 const styles = StyleSheet.create({
-  result: { alignItems: 'center', gap: space.md },
-  full: { alignSelf: 'stretch' },
   flex: { flex: 1 },
-  barRow: { gap: 4 },
+  progress: { flexDirection: 'row', gap: space.lg },
   barHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  barTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.surface, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: radius.pill },
+  barTrack: { height: 6, borderRadius: radius.pill, backgroundColor: colors.surface, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: radius.pill },
 });

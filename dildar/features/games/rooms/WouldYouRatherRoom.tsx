@@ -14,8 +14,11 @@ import type { Heat } from '@/lib/database.types';
 import { wyrPool } from '@/features/decks/pools';
 import { textOf } from '@/features/decks/text';
 import { wyrBothCommitted, wyrCommitPick, wyrDraw, wyrResult, wyrReveal, type WyrState } from '../logic';
+import { useRoomStrip } from '../shell/roomUi';
 import { HeatPicker } from '../ui/HeatPicker';
 import { loadSecret, newSalt, saveSecret } from '../secrets';
+import { Page } from '../shell/Stage';
+import { Intro } from '../ui/Intro';
 import type { RoomProps } from './types';
 
 type Secret = { pick: 'a' | 'b'; salt: string };
@@ -57,7 +60,9 @@ export function WouldYouRatherRoom({ sessionId, state, apply, me, partnerId, par
   const result = wyrResult(state);
   const iCommitted = !!state.commits[me];
 
-  const Option = ({ side }: { side: 'a' | 'b' }) => {
+  useRoomStrip({ label: fmt(s.games.wyr.matches, { n: state.matches }) });
+
+  const option = (side: 'a' | 'b') => {
     const chosenByMe = (result.complete ? result.picks[me] : mine?.pick) === side;
     const chosenByThem = result.complete && result.picks[partnerId] === side;
     return (
@@ -72,16 +77,10 @@ export function WouldYouRatherRoom({ sessionId, state, apply, me, partnerId, par
   };
 
   return (
-    <View style={styles.gap}>
-      <Txt variant="small" muted center>{fmt(s.games.wyr.matches, { n: state.matches })}</Txt>
-      <HeatPicker value={state.heat} maxHeat={maxHeat} disabled={readOnly || (!!q && !result.complete)} onChange={(h) => apply((st) => ({ ...st, heat: h }))} />
-      {q ? (
-        <View style={styles.gap}>
-          <Txt variant="title" center>{s.games.wyr.title}</Txt>
-          <Option side="a" />
-          <Txt center muted>{s.games.wyr.or}</Txt>
-          <Option side="b" />
-          {!result.complete && !iCommitted && !readOnly && <Txt center muted>{s.games.wyr.pick}</Txt>}
+    <Page
+      footer={
+        <View style={styles.foot}>
+          {q && !result.complete && !iCommitted && !readOnly && <Txt center muted>{s.games.wyr.pick}</Txt>}
           {!result.complete && iCommitted && (
             <Animated.View entering={FadeIn}>
               <Txt center>{s.games.wyr.locked}</Txt>
@@ -95,18 +94,30 @@ export function WouldYouRatherRoom({ sessionId, state, apply, me, partnerId, par
               </Txt>
             </Animated.View>
           )}
-        </View>
-      ) : null}
       {!readOnly && (!q || result.complete) && (
         <Button title={s.games.wyr.draw} onPress={() => apply((st) => wyrDraw(st, wyrPool(cards, st.heat), secureRandomInt))} />
       )}
-    </View>
+        </View>
+      }
+    >
+      {!q ? <Intro game="would_you_rather" emoji="🤔" /> : null}
+      <HeatPicker value={state.heat} maxHeat={maxHeat} disabled={readOnly || (!!q && !result.complete)} onChange={(h) => apply((st) => ({ ...st, heat: h }))} />
+      {q ? (
+        <View style={styles.gap}>
+          <Txt variant="title" center>{s.games.wyr.title}</Txt>
+          {option('a')}
+          <Txt center muted>{s.games.wyr.or}</Txt>
+          {option('b')}
+        </View>
+      ) : null}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
-  opt: { padding: space.xl, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, minHeight: 96, justifyContent: 'center', gap: space.sm },
+  gap: { gap: space.sm },
+  foot: { minHeight: 54, gap: space.sm, justifyContent: 'center' },
+  opt: { padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, minHeight: 100, justifyContent: 'center', gap: space.sm },
   optMine: { borderColor: colors.accent, backgroundColor: 'rgba(255,77,109,0.14)' },
   who: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, minHeight: 26 },
 });

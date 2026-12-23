@@ -10,12 +10,13 @@ import { newSeed } from '../../packKit';
 import { tpl, usePackText } from '../../packText';
 import type { PackState } from '../../registry';
 import type { RoomProps } from '../../rooms/types';
+import { Stage } from '../../shell/Stage';
 import { Scoreboard } from '../../ui/Scoreboard';
 import {
   MIN_ACCURACY, cleanInput, emptyStats, isComplete, makeResult, progressPct, sentenceOf, typeStep, typingProgress, typingReport, typingStart, typingWinnerOf,
   type TypeStats, type TypingResult, type TypingState,
 } from './typingLogic';
-import { Bar, ResultCard, Waiting, useCommon, useNow, useThrottled } from './ui';
+import { Progress, ResultCard, Waiting, useCommon, useNow, useThrottled } from './ui';
 
 const text = {
   ckb: {
@@ -96,6 +97,8 @@ export function TypingRaceRoom({ state, apply, me, partnerId, partnerName, local
 
   const onChange = (raw: string) => {
     if (!go || mine || readOnly || s.phase !== 'play') return;
+    // pasting the sentence would not be a race (12 still allows a suggested word)
+    if (Array.from(raw).length - Array.from(live.typed).length > 12) { haptic.error(); return; }
     const next = cleanInput(raw).slice(0, target.length + 12);
     const stats = typeStep(target, live.typed, next, live.stats);
     setLive({ typed: next, stats });
@@ -113,92 +116,98 @@ export function TypingRaceRoom({ state, apply, me, partnerId, partnerName, local
 
   const resultLine = (r: TypingResult) => (r.done ? `${r.wpm} ${t.wpm} · ${Math.round(r.acc * 100)}% · ${tpl(t.seconds, { n: (r.ms / 1000).toFixed(1) })}` : t.gaveUp);
 
-  return (
-    <View style={styles.gap}>
-      <Scoreboard scores={s.scores} />
-
-      {s.phase === 'setup' && (
-        <Glass style={styles.gap}>
+  if (s.phase === 'setup') {
+    return (
+      <Stage>
+        <Scoreboard scores={s.scores} />
+        <Glass style={styles.setup}>
           <Txt variant="heading" center>{t.intro}</Txt>
           <Txt variant="small" muted center>{t.rule}</Txt>
           {!readOnly && <Button title={c.start} onPress={() => { haptic.success(); apply((x) => typingStart(x as TypingState, locale === 'en' ? 'en' : 'ckb', newSeed(), Date.now())); }} />}
         </Glass>
-      )}
+      </Stage>
+    );
+  }
 
-      {s.phase !== 'setup' && (
+  const typing = s.phase === 'play' && !mine && !readOnly;
+  return (
+    <Stage
+      top={<Progress mine={myPct} theirs={theirPct} name={partnerName} />}
+      footer={
+        typing ? (
+          <View style={styles.entry}>
+            <TextInput
+              ref={inputRef}
+              value={live.typed}
+              onChangeText={onChange}
+              editable={go}
+              placeholder={t.placeholder}
+              placeholderTextColor={colors.textFaint}
+              autoCorrect={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              multiline={false}
+              style={styles.input}
+              accessibilityLabel={t.placeholder}
+            />
+            <Button title={t.giveUp} variant="glass" small onPress={() => finish(live.typed, live.stats, false)} />
+          </View>
+        ) : null
+      }
+    >
+      {({ h }) => (
         <>
-          {!go && s.phase === 'play' && (
-            <Animated.View entering={FadeIn}>
+          <Scoreboard scores={s.scores} />
+          {/* a smaller sentence when the keyboard takes half the screen */}
+          <Text style={[styles.sentenceText, h < 190 && styles.sentenceSmall]} maxFontSizeMultiplier={1.2}>
+            {chars.map((ch, i) => {
+              const typed = typedChars[i];
+              const color = typed === undefined ? colors.textMuted : typed === ch ? colors.success : colors.danger;
+              const cursor = typedChars.length === i && go && !mine;
+              return (
+                <Text key={i} style={[{ color }, typed !== undefined && typed !== ch && styles.bad, cursor && styles.cursor]}>{ch}</Text>
+              );
+            })}
+          </Text>
+          {!go && s.phase === 'play' ? (
+            <Animated.View entering={FadeIn} style={styles.ready}>
               <Txt variant="small" muted center>{t.ready}</Txt>
               <Txt style={styles.count} center>{Math.max(1, left)}</Txt>
             </Animated.View>
-          )}
-          <Glass style={styles.sentence}>
-            <Text style={styles.sentenceText} maxFontSizeMultiplier={1.3}>
-              {chars.map((ch, i) => {
-                const typed = typedChars[i];
-                const color = typed === undefined ? colors.textMuted : typed === ch ? colors.success : colors.danger;
-                const cursor = typedChars.length === i && go && !mine;
-                return (
-                  <Text key={i} style={[{ color }, typed !== undefined && typed !== ch && styles.bad, cursor && styles.cursor]}>{ch}</Text>
-                );
-              })}
-            </Text>
-          </Glass>
-
-          <Bar pct={myPct} label={c.you} color={colors.rose} />
-          <Bar pct={theirPct} label={partnerName} color={colors.coral} />
-
-          {s.phase === 'play' && !mine && !readOnly && (
-            <>
-              <TextInput
-                ref={inputRef}
-                value={live.typed}
-                onChangeText={onChange}
-                editable={go}
-                placeholder={t.placeholder}
-                placeholderTextColor={colors.textFaint}
-                autoCorrect={false}
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                multiline={false}
-                style={styles.input}
-                accessibilityLabel={t.placeholder}
-              />
-              <Button title={t.giveUp} variant="ghost" small onPress={() => finish(live.typed, live.stats, false)} />
-            </>
-          )}
-          {s.phase === 'play' && mine && (
-            <Animated.View entering={ZoomIn.springify()} style={styles.gap}>
-              <Txt variant="heading" center>{t.finished}</Txt>
-              <Txt variant="small" muted center>{resultLine(mine)}</Txt>
+          ) : null}
+          {s.phase === 'play' && mine ? (
+            <Animated.View entering={ZoomIn.springify()} style={styles.setup}>
+              <Txt variant="heading" center>{mine.done ? t.finished : t.gaveUp}</Txt>
+              {mine.done ? <Txt variant="small" muted center>{resultLine(mine)}</Txt> : null}
               {mine.done && mine.acc < MIN_ACCURACY && <Txt variant="small" color={colors.warning} center>{t.lowAcc}</Txt>}
               <Waiting name={partnerName} />
             </Animated.View>
+          ) : null}
+          {typing && theirs ? <Txt variant="small" color={colors.coral} center>{partnerName}: {resultLine(theirs)}</Txt> : null}
+          {s.phase === 'done' && (
+            <ResultCard
+              winner={typingWinnerOf(s)}
+              me={me}
+              readOnly={readOnly}
+              notes={[me, partnerId].flatMap((uid) => (s.results[uid] ? [`${uid === me ? c.you : partnerName}: ${resultLine(s.results[uid])}`] : []))}
+              onRematch={() => apply((x) => ({ ...(x as TypingState), phase: 'setup', results: {}, progress: {}, round: (x as TypingState).round + 1, updatedAt: new Date().toISOString() }))}
+            />
           )}
-          {s.phase === 'play' && !mine && theirs && <Txt variant="small" color={colors.coral} center>{partnerName}: {resultLine(theirs)}</Txt>}
         </>
       )}
-
-      {s.phase === 'done' && (
-        <ResultCard winner={typingWinnerOf(s)} me={me} partnerName={partnerName} readOnly={readOnly} onRematch={() => apply((x) => ({ ...(x as TypingState), phase: 'setup', results: {}, progress: {}, round: (x as TypingState).round + 1, updatedAt: new Date().toISOString() }))}>
-          {[me, partnerId].map((uid) => {
-            const r = s.results[uid];
-            return r ? <Txt key={uid} variant="small" muted center>{uid === me ? c.you : partnerName}: {resultLine(r)}</Txt> : null;
-          })}
-        </ResultCard>
-      )}
-    </View>
+    </Stage>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: space.md },
+  setup: { alignSelf: 'stretch', gap: space.md },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  ready: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,7,9,0.72)' },
+  sentenceSmall: { fontSize: 18, lineHeight: 29 },
   count: { fontSize: 64, lineHeight: 80, fontFamily: fonts.bold, color: colors.rose },
-  sentence: { minHeight: 110, justifyContent: 'center' },
   sentenceText: { fontFamily: fonts.regular, fontSize: 22, lineHeight: 38, textAlign: 'center', writingDirection: 'auto' },
   bad: { textDecorationLine: 'underline' },
   cursor: { backgroundColor: 'rgba(255,107,139,0.35)' },
-  input: { minHeight: 54, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceStrong, borderWidth: 1, borderColor: colors.accent, color: colors.text, fontFamily: fonts.regular, fontSize: 18, textAlign: 'auto' },
+  input: { flex: 1, minWidth: 0, height: 50, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceStrong, borderWidth: 1, borderColor: colors.accent, color: colors.text, fontFamily: fonts.regular, fontSize: 18, textAlign: 'auto' },
 });

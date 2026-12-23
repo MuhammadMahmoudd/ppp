@@ -12,7 +12,7 @@ import { useReducedMotion } from '@/lib/settings';
 export function ToolCard({ icon, title, body, onPress, index = 0, badge }: { icon: IconName; title: string; body: string; onPress: () => void; index?: number; badge?: string | null }) {
   const reduce = useReducedMotion();
   return (
-    <Animated.View entering={reduce ? undefined : FadeInDown.delay(60 * index).springify()} style={styles.flex}>
+    <Animated.View entering={reduce ? undefined : FadeInDown.delay(60 * index).springify()}>
       <Pressy onPress={onPress} scaleTo={0.97}>
         <Glass style={styles.card}>
           <View style={styles.icon}><Ionicons name={icon} size={22} color={colors.rose} /></View>

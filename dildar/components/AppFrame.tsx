@@ -34,19 +34,25 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     [wide, width, height, win.width, win.height],
   );
 
-  if (!wide) return <FrameCtx.Provider value={value}>{children}</FrameCtx.Provider>;
+  // One tree for both layouts: turning the phone sideways must not remount the app and end a running game.
   return (
     <FrameCtx.Provider value={value}>
-      <View style={styles.backdrop}>
-        <LinearGradient colors={['#2A0E18', '#150A10', colors.bg]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
-        <Ambient count={9} />
-        <View style={[styles.column, WEB_COLUMN, { width, height, borderRadius: margin ? 32 : 0 }]}>{children}</View>
+      <View style={wide ? styles.backdrop : styles.fill}>
+        {wide ? (
+          <View style={[StyleSheet.absoluteFill, styles.noTouch]}>
+            <LinearGradient colors={['#2A0E18', '#150A10', colors.bg]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+            <Ambient count={9} />
+          </View>
+        ) : null}
+        <View key="app" style={wide ? [styles.column, WEB_COLUMN, { width, height, borderRadius: margin ? 32 : 0 }] : styles.fill}>{children}</View>
       </View>
     </FrameCtx.Provider>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  noTouch: { pointerEvents: 'none' },
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   column: {
     overflow: 'hidden',

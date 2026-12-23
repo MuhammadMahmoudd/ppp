@@ -43,6 +43,12 @@ const PLAYS = {
     const turn = [[A, 0], [B, 3], [A, 1], [B, 4], [A, 2]];
     for (const [p, i] of turn) { await p.getByText('نۆرەی تۆیە').waitFor({ timeout: T }); await cell(p, i); }
     await rematch(A, B);
+    // turning the phone sideways must not leave the game
+    await A.setViewportSize({ width: 844, height: 390 });
+    await A.waitForTimeout(600);
+    must(await room(A).isVisible(), 'turning the phone closed the game');
+    await A.screenshot({ path: path.join(OUT, 'sideways.png') });
+    await A.setViewportSize({ width: 390, height: 664 });
   },
   async connect4(A, B) {
     for (const [p, i] of [[A, 0], [B, 1], [A, 0], [B, 1], [A, 0], [B, 1], [A, 0]]) { await p.getByText('نۆرەی تۆیە').waitFor({ timeout: T }); await room(p).getByRole('button').nth(i).click({ timeout: T }); }

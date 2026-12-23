@@ -3,7 +3,9 @@
 Automated checks (run before every deploy):
 
 ```bash
-npm run test:all    # typecheck app + server · 96 unit tests · 16 backend tests on the real Workers runtime
+npm run test:all    # typecheck app + server · 371 unit tests · 16 backend tests on the real Workers runtime
+npm run test:fit    # opens all 31 games on a small phone (375x553); fails if a live game scrolls or hides a button
+npm run test:play   # plays the 17 live games on two phones: moves, wins, rematches, both screens agree
 npm run test:e2e    # two browsers on `wrangler dev`: sign-in, keys, pairing, chat both ways + seen,
                     # game invite + synced cards, view-once snap + save to vault, all 17 new games open,
                     # Gomoku moves sync, Rock-Paper-Scissors secret picks reveal, birthday gift
